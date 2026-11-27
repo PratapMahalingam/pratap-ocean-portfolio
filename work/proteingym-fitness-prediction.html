@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ProteinGym Fitness Prediction | Pratap Mahalingam</title>
+<meta name="description" content="Predicting mutation effects on proteins the model has never seen. 0.412 mean Spearman ρ on held-out proteins across 201 assays, vs 0.332 for a substitution-only baseline.">
+<meta name="theme-color" content="#031126">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../styles.css">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body data-scene="calm">
+<a class="skip" href="#question">Skip to the research question</a>
+<canvas id="ocean" aria-hidden="true"></canvas>
+
+<header class="site-header" id="top">
+  <a class="brand" href="../index.html#top" aria-label="Pratap Mahalingam, home"><span class="brand-mark">PM</span></a>
+  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><i></i><i></i></span></button>
+  <nav class="site-nav" id="site-nav" aria-label="Primary">
+    <a href="../index.html#work">Work</a>
+    <a href="../index.html#research">Research</a>
+    <a href="../index.html#about">About</a>
+    <a href="../index.html#contact">Contact</a>
+    <a class="nav-resume" href="https://pratap-portfolio-studio-4o3c.vercel.app/Pratap_Mahalingam_Resume.pdf" download>Resume<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v8m0 0-3.5-3.5M8 11l3.5-3.5M3 13.5h10"/></svg></a>
+  </nav>
+</header>
+
+<main class="cs">
+  <section class="cs-hero wrap" aria-labelledby="cs-title">
+    <a class="cs-crumb" href="../index.html#work"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10m0 0L9 4m4 4-4 4"/></svg>All work</a>
+    <p class="meta-line"><span class="num">05</span><span>AI/ML · Research</span><span>Case study</span></p>
+    <h1 id="cs-title" class="cs-title">ProteinGym Fitness Prediction</h1>
+    <p class="cs-lead">Predicting mutation effects on proteins the model has never seen.</p>
+    <div class="cs-top">
+      <div class="cs-headline glass-3">
+        <p class="stat"><span class="stat-value">0.412</span><span class="stat-label">mean Spearman ρ on held-out proteins across 201 assays, vs 0.332 for a substitution-only baseline</span></p>
+      </div>
+      <dl class="cs-meta">
+        <div><dt>My contribution</dt><dd>Built the held-out-protein evaluation and the models.</dd></div>
+        <div><dt>Stack</dt><dd>Python · ESM-2 · Ridge regression</dd></div>
+        <div><dt>Code</dt><dd><a href="https://github.com/PratapMahalingam/proteingym-fitness-prediction">proteingym-fitness-prediction<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <div class="cs-layout wrap">
+    <nav class="cs-toc" aria-label="On this page">
+      <p>On this page</p>
+      <a href="#question">Question</a>
+      <a href="#methods">Data &amp; methods</a>
+      <a href="#results">Results</a>
+      <a href="#evidence">Evidence</a>
+      <a href="#code">Reproducibility</a>
+    </nav>
+    <div class="cs-main">
+      <section class="cs-section" id="question" aria-labelledby="h-question">
+        <h2 id="h-question" class="cs-h"><span class="num">01</span>Research question</h2>
+        <p class="cs-question">A model fits a deep mutational scan easily when mutants of the same protein appear in training and test. The real question is whether it generalises to proteins held out entirely.</p>
+      </section>
+
+      <section class="cs-section" id="methods" aria-labelledby="h-methods">
+        <h2 id="h-methods" class="cs-h"><span class="num">02</span>Data &amp; methods</h2>
+        <ol class="cs-steps">
+          <li>Used ESM-2 embeddings and masked-marginal scores as features.</li>
+          <li>Trained ridge regression with five-fold protein-held-out cross-validation.</li>
+          <li>Evaluated across 201 ProteinGym assays.</li>
+        </ol>
+      </section>
+
+      <section class="cs-section" id="results" aria-labelledby="h-results">
+        <h2 id="h-results" class="cs-h"><span class="num">03</span>Results</h2>
+        <ul class="cs-results cols-3">
+          <li class="stat"><span class="stat-value is-range">0.332 → 0.412</span><span class="stat-label">mean Spearman ρ over a substitution-only baseline</span></li>
+          <li class="stat"><span class="stat-value">201</span><span class="stat-label">assays</span></li>
+          <li class="stat"><span class="stat-value">644,457</span><span class="stat-label">mutants, 173 proteins</span></li>
+        </ul>
+        <p class="cs-prose">Predicted mutation effects on unseen proteins at mean Spearman ρ 0.412 across 201 assays, against 0.332 for a substitution-only baseline and 0.203 for zero-shot ESM-2, by training ridge regression on ESM-2 embeddings and masked-marginal scores with five-fold protein-held-out cross-validation.</p>
+      </section>
+
+      <section class="cs-section" id="evidence" aria-labelledby="h-evidence">
+        <h2 id="h-evidence" class="cs-h"><span class="num">04</span>Evidence</h2>
+        <div class="cs-figs">
+          <figure class="plate cs-fig">
+            <p class="fig-title"><span>Fig. 1</span>Ridge regression against zero-shot scores, per assay</p>
+            <img src="../assets/work/proteingym_ridge_vs_zero_shot.webp" width="750" height="750" alt="Ridge regression against zero-shot scores, per assay" loading="lazy">
+            <figcaption><span>Source: project repository.</span><a class="fig-full" href="../assets/work/proteingym_ridge_vs_zero_shot.webp">Open full size<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></figcaption>
+          </figure>
+          <figure class="plate cs-fig">
+            <p class="fig-title"><span>Fig. 2</span>Per-assay Spearman by method</p>
+            <img src="../assets/work/proteingym_spearman_distribution.webp" width="1200" height="630" alt="Per-assay Spearman by method" loading="lazy">
+            <figcaption><span>Source: project repository.</span><a class="fig-full" href="../assets/work/proteingym_spearman_distribution.webp">Open full size<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></figcaption>
+          </figure>
+          <figure class="plate cs-fig">
+            <p class="fig-title"><span>Fig. 3</span>Spearman against sequence identity to the training set</p>
+            <img src="../assets/work/proteingym_spearman_vs_identity.webp" width="1350" height="600" alt="Spearman against sequence identity to the training set" loading="lazy">
+            <figcaption><span>Source: project repository.</span><a class="fig-full" href="../assets/work/proteingym_spearman_vs_identity.webp">Open full size<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="cs-section" id="code" aria-labelledby="h-code">
+        <h2 id="h-code" class="cs-h"><span class="num">05</span>Reproducibility</h2>
+        <ul class="cs-repro">
+          <li><span>Code &amp; analysis</span><a class="link-arrow" href="https://github.com/PratapMahalingam/proteingym-fitness-prediction">github.com/PratapMahalingam/proteingym-fitness-prediction<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></li>
+          <li><span>Original case study</span><a class="link-arrow" href="https://pratap-portfolio-studio-4o3c.vercel.app/work/proteingym-fitness-prediction">Portfolio 2026 version<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></li>
+        </ul>
+        <a class="cs-next glass-2" href="microns-connectome.html"><span><small>Next case study · 06</small><strong>MICrONS Connectome</strong></span><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10m0 0L9 4m4 4-4 4"/></svg></a>
+      </section>
+    </div>
+  </div>
+
+  <footer class="foot wrap">
+    <p>Figures and results come from the project's repository and the original case study. The ocean is drawn in code and stays still if your device asks for reduced motion.</p>
+    <p><a href="#top">Back to top ↑</a></p>
+  </footer>
+</main>
+
+<script src="../ocean.js" defer></script>
+<script src="../site.js" defer></script>
+</body>
+</html>

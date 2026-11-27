@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BioMed GraphRAG Evidence | Pratap Mahalingam</title>
+<meta name="description" content="Testing whether an entity graph helps retrieval, or just the extra documents it brings. 0.895 nDCG@10 on 188 SciFact claims, up from 0.799 with BM25.">
+<meta name="theme-color" content="#031126">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../styles.css">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body data-scene="calm">
+<a class="skip" href="#question">Skip to the research question</a>
+<canvas id="ocean" aria-hidden="true"></canvas>
+
+<header class="site-header" id="top">
+  <a class="brand" href="../index.html#top" aria-label="Pratap Mahalingam, home"><span class="brand-mark">PM</span></a>
+  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><i></i><i></i></span></button>
+  <nav class="site-nav" id="site-nav" aria-label="Primary">
+    <a href="../index.html#work">Work</a>
+    <a href="../index.html#research">Research</a>
+    <a href="../index.html#about">About</a>
+    <a href="../index.html#contact">Contact</a>
+    <a class="nav-resume" href="https://pratap-portfolio-studio-4o3c.vercel.app/Pratap_Mahalingam_Resume.pdf" download>Resume<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v8m0 0-3.5-3.5M8 11l3.5-3.5M3 13.5h10"/></svg></a>
+  </nav>
+</header>
+
+<main class="cs">
+  <section class="cs-hero wrap" aria-labelledby="cs-title">
+    <a class="cs-crumb" href="../index.html#work"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10m0 0L9 4m4 4-4 4"/></svg>All work</a>
+    <p class="meta-line"><span class="num">02</span><span>AI/ML · Research</span><span>Case study</span></p>
+    <h1 id="cs-title" class="cs-title">BioMed GraphRAG Evidence</h1>
+    <p class="cs-lead">Testing whether an entity graph helps retrieval, or just the extra documents it brings.</p>
+    <div class="cs-top">
+      <div class="cs-headline glass-3">
+        <p class="stat"><span class="stat-value">0.895</span><span class="stat-label">nDCG@10 on 188 SciFact claims, up from 0.799 with BM25</span></p>
+      </div>
+      <dl class="cs-meta">
+        <div><dt>My contribution</dt><dd>Designed the controls, built the retrieval pipeline and ran the evaluation.</dd></div>
+        <div><dt>Stack</dt><dd>Python · MedCPT · RAG · FastAPI</dd></div>
+        <div><dt>Code</dt><dd><a href="https://github.com/PratapMahalingam/biomed-graphrag-evidence">biomed-graphrag-evidence<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <div class="cs-layout wrap">
+    <nav class="cs-toc" aria-label="On this page">
+      <p>On this page</p>
+      <a href="#question">Question</a>
+      <a href="#methods">Data &amp; methods</a>
+      <a href="#results">Results</a>
+      <a href="#evidence">Evidence</a>
+      <a href="#code">Reproducibility</a>
+    </nav>
+    <div class="cs-main">
+      <section class="cs-section" id="question" aria-labelledby="h-question">
+        <h2 id="h-question" class="cs-h"><span class="num">01</span>Research question</h2>
+        <p class="cs-question">GraphRAG systems usually report a gain over vector-only retrieval, but two things change at once: a graph is added and more documents reach the reader. The project separates the two on a biomedical fact-checking benchmark.</p>
+      </section>
+
+      <section class="cs-section" id="methods" aria-labelledby="h-methods">
+        <h2 id="h-methods" class="cs-h"><span class="num">02</span>Data &amp; methods</h2>
+        <ol class="cs-steps">
+          <li>Built MedCPT retrieval and reranking over SciFact, against a BM25 baseline.</li>
+          <li>Compared graph expansion with a baseline given the same number of extra documents.</li>
+          <li>Ran the same expansion over a degree-preserving rewired graph as a null model.</li>
+          <li>Served the results through a FastAPI endpoint.</li>
+        </ol>
+      </section>
+
+      <section class="cs-section" id="results" aria-labelledby="h-results">
+        <h2 id="h-results" class="cs-h"><span class="num">03</span>Results</h2>
+        <ul class="cs-results cols-3">
+          <li class="stat"><span class="stat-value is-range">0.799 → 0.895</span><span class="stat-label">nDCG@10 over BM25</span></li>
+          <li class="stat"><span class="stat-value is-range">0.684 → 0.783</span><span class="stat-label">Recall@1</span></li>
+          <li class="stat"><span class="stat-value">+0.001</span><span class="stat-label">nDCG@10 from the entity graph</span></li>
+        </ul>
+        <p class="cs-prose">Raised nDCG@10 from 0.799 (BM25) to 0.895 on 188 SciFact claims, by building MedCPT dense retrieval with cross-encoder reranking, then showed with budget-matched and rewired-graph controls that an entity graph added no measurable gain (+0.001).</p>
+      </section>
+
+      <section class="cs-section" id="evidence" aria-labelledby="h-evidence">
+        <h2 id="h-evidence" class="cs-h"><span class="num">04</span>Evidence</h2>
+        <div class="cs-figs">
+          <figure class="plate cs-fig">
+            <p class="fig-title"><span>Fig. 1</span>The retrieval pipeline</p>
+            <img src="../assets/work/graphrag_pipeline.webp" width="1260" height="540" alt="The retrieval pipeline" loading="lazy">
+            <figcaption><span>Source: project repository.</span><a class="fig-full" href="../assets/work/graphrag_pipeline.webp">Open full size<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></figcaption>
+          </figure>
+          <figure class="plate cs-fig">
+            <p class="fig-title"><span>Fig. 2</span>Performance as the document budget grows</p>
+            <img src="../assets/work/graphrag_budget_curve.webp" width="930" height="570" alt="Performance as the document budget grows" loading="lazy">
+            <figcaption><span>Source: project repository.</span><a class="fig-full" href="../assets/work/graphrag_budget_curve.webp">Open full size<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></figcaption>
+          </figure>
+          <figure class="plate cs-fig">
+            <p class="fig-title"><span>Fig. 3</span>Results by claim stance</p>
+            <img src="../assets/work/graphrag_stance.webp" width="930" height="510" alt="Results by claim stance" loading="lazy">
+            <figcaption><span>Source: project repository.</span><a class="fig-full" href="../assets/work/graphrag_stance.webp">Open full size<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="cs-section" id="code" aria-labelledby="h-code">
+        <h2 id="h-code" class="cs-h"><span class="num">05</span>Reproducibility</h2>
+        <ul class="cs-repro">
+          <li><span>Code &amp; analysis</span><a class="link-arrow" href="https://github.com/PratapMahalingam/biomed-graphrag-evidence">github.com/PratapMahalingam/biomed-graphrag-evidence<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></li>
+          <li><span>Original case study</span><a class="link-arrow" href="https://pratap-portfolio-studio-4o3c.vercel.app/work/biomed-graphrag-evidence">Portfolio 2026 version<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5m0 0H6m5 0v5"/></svg></a></li>
+        </ul>
+        <a class="cs-next glass-2" href="kepler-exoplanet-vetting.html"><span><small>Next case study · 03</small><strong>Kepler Exoplanet Vetting</strong></span><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10m0 0L9 4m4 4-4 4"/></svg></a>
+      </section>
+    </div>
+  </div>
+
+  <footer class="foot wrap">
+    <p>Figures and results come from the project's repository and the original case study. The ocean is drawn in code and stays still if your device asks for reduced motion.</p>
+    <p><a href="#top">Back to top ↑</a></p>
+  </footer>
+</main>
+
+<script src="../ocean.js" defer></script>
+<script src="../site.js" defer></script>
+</body>
+</html>
