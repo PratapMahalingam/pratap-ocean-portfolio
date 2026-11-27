@@ -118,6 +118,7 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     docH = Math.max(1, document.documentElement.scrollHeight - H);
     buildScene();
+    if (typeof W8 !== 'undefined') { W8.init = false; wOX = null; }
   }
 
   /* ---------- drawing ---------- */
@@ -193,46 +194,130 @@
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
 
-  /* ---------- the whale: a living swimmer ----------
-     - travels a slow path and turns around (narrows like a 3D turn, then mirrors)
-     - tail stroke is a travelling wave, stronger just after a turn
-     - body pitches with each stroke, pectoral fins sweep
-     - exhales a stream of bubbles from the blowhole every few seconds */
-  let whaleBubbles = [], nextBreath = 3;
-  function drawWhale(alpha, hp, dt) {
-    const baseW = mobile ? W * 1.05 : Math.min(W * .5, 780);
-    const s = (baseW / 1000) * (1 - .62 * hp);
-    // swim path: x oscillates; facing follows velocity
-    const u = t * .085;                                   // ~74 s for a full lap
-    const travel = Math.sin(u), vel = Math.cos(u);
-    const face = clamp(vel * 5.5, -1, 1);                 // +1 right, -1 left; the turn itself takes ~1 s
-    const turnBoost = 1 + .6 * (1 - Math.abs(face));      // harder strokes while turning
-    const span = mobile ? W * .07 : W * .045;
-    const cx = (mobile ? W * .5 : W * .725) + travel * span + hp * W * .22;
-    const cy = (mobile ? H * .30 : H * .56) - hp * H * .30 + Math.sin(t * .42) * 10 + Math.sin(u * 2) * 14;
-    const om = 1.55;                                      // stroke rate (rad/s)
-    const pitch = .045 * Math.sin(t * om - .7) + .03 * Math.sin(u * 2 + 1) * Math.sign(face || 1);
-    const cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const sx = Math.sign(face || 1) * (.18 + .82 * Math.abs(face));          // narrows during the turn, never flat
-    const toScreen = (x, y) => {                          // local (0..1000, 0..420) -> screen
-      let lx = (x - 500) * sx, ly = (y - 230);
-      const rx = lx * cp - ly * sp, ry = lx * sp + ly * cp;
-      return [cx + rx * s, cy + ry * s];
-    };
+  /* ---------- the whale: an autonomous, touchable swimmer ----------
+     Behaviours: cruise to self-chosen targets, glide, turn, breathe,
+     approach a lingering pointer (curious), dart away from a tap/swipe (startle).
+     Touch ripple: dots near the pointer part around it and flow back. */
+  const W8 = { x: 0, y: 0, vx: 0, vy: 0, face: 1, mode: 'cruise', modeT: 0, tx: 0, ty: 0,
+               phase: 0, freq: 1.5, amp: 34, init: false, breath: 3, startleCool: 0 };
+  let whaleBubbles = [], wOX = null, wOY = null, lastBox = null;
+  const ptr = { x: -9999, y: -9999, t: -99, vx: 0, vy: 0, down: false };
+  function region() {
+    return mobile ? { x0: W * .40, x1: W * .60, y0: H * .22, y1: H * .36, vmax: 20 }
+                  : { x0: W * .66, x1: W * .80, y0: H * .46, y1: H * .66, vmax: 30 };
+  }
+  function pickTarget(away) {
+    const R = region();
+    if (away) { W8.tx = W8.x < (R.x0 + R.x1) / 2 ? R.x1 : R.x0; }
+    else W8.tx = rand(R.x0, R.x1);
+    W8.ty = rand(R.y0, R.y1);
+  }
+  function setMode(m, dur) { W8.mode = m; W8.modeT = dur; }
+  function emitBubbles(n, s, burst) {
+    const p = W8.headPt; if (!p) return;
+    for (let k = 0; k < n; k++) whaleBubbles.push({ x: p[0] + rand(-8, 8), y: p[1] - k * (burst ? 4 : 10) * Math.max(.6, s * 2),
+      r: rand(1.4, burst ? 5 : 4) * Math.max(.6, s * 1.4), v: rand(30, burst ? 90 : 60), ph: rand(0, 6.28), life: 1 });
+  }
+  function nearWhale(x, y, pad) {
+    if (!lastBox) return false;
+    return x > lastBox.x0 - pad && x < lastBox.x1 + pad && y > lastBox.y0 - pad && y < lastBox.y1 + pad;
+  }
+  function startle() {
+    if (W8.startleCool > 0 || reduceMQ.matches) return;
+    const dx = W8.x - ptr.x, dy = W8.y - ptr.y, d = Math.hypot(dx, dy) || 1;
+    const R = region();
+    W8.vx = dx / d * R.vmax * 3.2; W8.vy = dy / d * R.vmax * 1.6;
+    setMode('startle', 1.6); W8.startleCool = 2.2; pickTarget(true);
+    emitBubbles(mobile ? 10 : 18, W8.s || .5, true);
+    if (wOX) for (let i = 0; i < wOX.length; i++) { wOX[i] += rand(-14, 14); wOY[i] += rand(-14, 14); }  // shimmer burst
+  }
+  function onMove(x, y) {
+    const now = t, dt = Math.max(.016, now - ptr.t);
+    ptr.vx = (x - ptr.x) / dt; ptr.vy = (y - ptr.y) / dt; ptr.x = x; ptr.y = y; ptr.t = now;
+    if (Math.hypot(ptr.vx, ptr.vy) > (mobile ? 900 : 1400) && nearWhale(x, y, 0)) startle();   // fast swipe through it
+  }
+  addEventListener('pointermove', e => onMove(e.clientX, e.clientY), { passive: true });
+  addEventListener('pointerdown', e => { onMove(e.clientX, e.clientY); if (nearWhale(e.clientX, e.clientY, 20)) startle(); }, { passive: true });
+  addEventListener('touchstart', e => { const p = e.touches[0]; if (!p) return; ptr.x = p.clientX; ptr.y = p.clientY; ptr.t = t;
+    if (nearWhale(p.clientX, p.clientY, 20)) startle(); }, { passive: true });
+  addEventListener('touchmove', e => { const p = e.touches[0]; p && onMove(p.clientX, p.clientY); }, { passive: true });
+  addEventListener('pointerleave', () => { ptr.t = -99; }, { passive: true });
 
-    // soft glow behind body
+  function updateWhale(dt) {
+    const R = region();
+    if (!W8.init) { W8.x = (R.x0 + R.x1) / 2; W8.y = (R.y0 + R.y1) / 2; pickTarget(); W8.init = true; }
+    W8.modeT -= dt; W8.startleCool -= dt;
+    const pointerFresh = t - ptr.t < 2.5 && ptr.x > -999;
+    const pd = Math.hypot(ptr.x - W8.x, ptr.y - W8.y);
+    // choose behaviour
+    if (W8.mode !== 'startle') {
+      if (pointerFresh && pd < Math.max(W, H) * .38) { if (W8.mode !== 'curious') setMode('curious', 9); }
+      else if (W8.mode === 'curious') { setMode('cruise', rand(6, 10)); pickTarget(); }
+      if (W8.modeT <= 0) {
+        if (W8.mode === 'cruise' && Math.random() < .35) setMode('glide', rand(3, 5));
+        else { setMode('cruise', rand(7, 13)); pickTarget(); }
+      }
+    } else if (W8.modeT <= 0) setMode('cruise', rand(6, 10));
+    // steering
+    let tx = W8.tx, ty = W8.ty, vmax = R.vmax, freq = 1.5, amp = 34;
+    if (W8.mode === 'curious') { tx = clamp(ptr.x, R.x0, R.x1); ty = clamp(ptr.y, R.y0, R.y1); vmax = R.vmax * .6; freq = 1.2; amp = 26; }
+    if (W8.mode === 'glide') { vmax = R.vmax * .35; freq = .55; amp = 9; }
+    if (W8.mode === 'startle') { vmax = R.vmax * 3.4; freq = 3.4; amp = 58; }
+    const dx = tx - W8.x, dy = ty - W8.y, d = Math.hypot(dx, dy);
+    if (W8.mode === 'cruise' && d < 24) { pickTarget(); }
+    const want = Math.min(vmax, d * .8);
+    const dvx = (d ? dx / d * want : 0) - W8.vx, dvy = (d ? dy / d * want * .6 : 0) - W8.vy;
+    const acc = W8.mode === 'startle' ? 3.5 : 1.1;
+    W8.vx += dvx * Math.min(1, dt * acc); W8.vy += dvy * Math.min(1, dt * acc);
+    W8.x += W8.vx * dt; W8.y += W8.vy * dt;
+    // soft walls keep the whale clear of the text column
+    if (W8.x < R.x0) W8.vx += (R.x0 - W8.x) * dt * 4; if (W8.x > R.x1) W8.vx -= (W8.x - R.x1) * dt * 4;
+    if (W8.y < R.y0) W8.vy += (R.y0 - W8.y) * dt * 4; if (W8.y > R.y1) W8.vy -= (W8.y - R.y1) * dt * 4;
+    // facing eases toward the direction of travel (~1 s turn)
+    const targetFace = Math.abs(W8.vx) > 3 ? Math.sign(W8.vx) : W8.face >= 0 ? 1 : -1;
+    W8.face += clamp(targetFace - W8.face, -dt * 2.2, dt * 2.2);
+    // stroke: frequency and amplitude follow behaviour, phase accumulates smoothly
+    W8.freq += (freq - W8.freq) * Math.min(1, dt * 2); W8.amp += (amp - W8.amp) * Math.min(1, dt * 2);
+    W8.phase += W8.freq * dt;
+    // breathing
+    W8.breath -= dt;
+    if (W8.breath <= 0 && W8.mode !== 'startle') { emitBubbles(mobile ? 7 : 12, W8.s || .5, false); W8.breath = rand(5, 10); }
+  }
+
+  function drawWhale(alpha, hp, dt) {
+    if (!reduceMQ.matches) updateWhale(dt);
+    else if (!W8.init) { const R = region(); W8.x = (R.x0 + R.x1) / 2; W8.y = (R.y0 + R.y1) / 2; W8.init = true; }
+    const baseW = mobile ? W * 1.05 : Math.min(W * .5, 780);
+    const s = (baseW / 1000) * (1 - .62 * hp); W8.s = s;
+    const cx = W8.x + hp * W * .22, cy = W8.y - hp * H * .30 + Math.sin(t * .42) * 6;
+    const speed = Math.hypot(W8.vx, W8.vy);
+    const travelPitch = clamp(Math.atan2(W8.vy, Math.abs(W8.vx) + 8) * .7, -.2, .2) * (W8.face >= 0 ? 1 : -1);
+    const pitch = travelPitch + .04 * Math.sin(W8.phase - .7);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const sx = Math.sign(W8.face || 1) * (.18 + .82 * Math.abs(W8.face));
+    const toScreen = (x, y) => {
+      const lx = (x - 500) * sx, ly = (y - 230);
+      return [cx + (lx * cp - ly * sp) * s, cy + (lx * sp + ly * cp) * s];
+    };
+    W8.headPt = toScreen(870, 148);
+    const bw = 520 * s * Math.max(.3, Math.abs(sx)), bh = 210 * s;
+    lastBox = { x0: cx - bw, x1: cx + bw, y0: cy - bh, y1: cy + bh };
+
     ctx.globalCompositeOperation = 'lighter';
     const gl = ctx.createRadialGradient(cx, cy, 10, cx, cy, 520 * s);
-    gl.addColorStop(0, `rgba(80,170,255,${.22 * alpha})`); gl.addColorStop(1, 'rgba(80,170,255,0)');
+    gl.addColorStop(0, `rgba(80,170,255,${(.22 + (W8.mode === 'startle' ? .08 : 0)) * alpha})`); gl.addColorStop(1, 'rgba(80,170,255,0)');
     ctx.fillStyle = gl; ctx.fillRect(cx - 560 * s, cy - 560 * s, 1120 * s, 1120 * s);
 
+    if (!wOX || wOX.length !== whale.length) { wOX = new Float32Array(whale.length); wOY = new Float32Array(whale.length); }
     const fade = mobile ? .6 : 1;
     const levels = ['rgba(120,185,240,', 'rgba(150,205,250,', 'rgba(190,228,255,', 'rgba(235,248,255,'];
     const lvlA = [.35, .5, .72, .95];
     const sz = Math.max(1.2, (mobile ? 2.4 : 2.6) * s * 1.4);
-    const amp = 34 * turnBoost;
-    const finAng = .24 * Math.sin(t * om * .55 + .4), fc = Math.cos(finAng), fs = Math.sin(finAng);
-    const shimmer = .88 + .12 * Math.sin(t * 2.2);        // light ripples over the back
+    const finAng = .24 * Math.sin(W8.phase * .55 + .4) + (W8.mode === 'startle' ? .15 : 0), fc = Math.cos(finAng), fs = Math.sin(finAng);
+    const shimmer = .88 + .12 * Math.sin(t * 2.2);
+    const touching = !reduceMQ.matches && t - ptr.t < 1.5 && alpha > .2;
+    const RR = mobile ? 80 : 120, RR2 = RR * RR;
+    const kIn = Math.min(1, dt * 9), kOut = Math.min(1, dt * 2.6);
     for (let L = 0; L < 4; L++) {
       ctx.fillStyle = levels[L] + (lvlA[L] * alpha * fade * (L === 3 ? shimmer : 1)) + ')';
       for (let i = 0; i < whale.length; i++) {
@@ -240,22 +325,20 @@
         let x = p.x, y = p.y;
         if (p.fin) { const dx = x - 765, dy = y - 262; x = 765 + dx * fc - dy * fs; y = 262 + dx * fs + dy * fc; }
         const tail = clamp((1000 - x) / 1000, 0, 1);
-        y += Math.sin(t * om - x * .0075) * amp * Math.pow(tail, 2.2);   // travelling wave, head steady
-        const [X, Y] = toScreen(x, y);
-        ctx.fillRect(X, Y, sz, sz);
+        y += Math.sin(W8.phase - x * .0075) * W8.amp * Math.pow(tail, 2.2);
+        let [X, Y] = toScreen(x, y);
+        // touch ripple: part around the pointer, then flow back
+        let txo = 0, tyo = 0;
+        if (touching) {
+          const ddx = X - ptr.x, ddy = Y - ptr.y, d2 = ddx * ddx + ddy * ddy;
+          if (d2 < RR2) { const d = Math.sqrt(d2) || 1, f = (RR - d) * .55; txo = ddx / d * f; tyo = ddy / d * f; }
+        }
+        const k = (txo || tyo) ? kIn : kOut;
+        wOX[i] += (txo - wOX[i]) * k; wOY[i] += (tyo - wOY[i]) * k;
+        ctx.fillRect(X + wOX[i], Y + wOY[i], sz, sz);
       }
     }
 
-    // breathing: a stream of bubbles from the blowhole
-    if (!reduceMQ.matches && alpha > .3) {
-      nextBreath -= dt;
-      if (nextBreath <= 0) {
-        const [bx, by] = toScreen(870, 148);
-        const n = mobile ? 7 : 12;
-        for (let k = 0; k < n; k++) whaleBubbles.push({ x: bx + rand(-6, 6) * s * 3, y: by - k * 7 * s * 2, r: rand(1.4, 4.2) * Math.max(.6, s * 1.4), v: rand(30, 60), ph: rand(0, 6.28), life: 1 });
-        nextBreath = rand(5, 9);
-      }
-    }
     ctx.globalCompositeOperation = 'lighter';
     for (let k = whaleBubbles.length - 1; k >= 0; k--) {
       const b = whaleBubbles[k];
@@ -266,6 +349,7 @@
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.283); ctx.stroke();
       ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(b.x - b.r * .4, b.y - b.r * .5, 1.3, 1.3);
     }
+    void speed;
   }
 
   function angleDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; return d; }

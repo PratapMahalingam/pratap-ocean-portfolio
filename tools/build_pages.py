@@ -278,10 +278,11 @@ def page(p, nxt):
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body data-scene="calm">
+<div id="top" class="top-anchor" tabindex="-1"></div>
 <a class="skip" href="#question">Skip to the {qlabel.lower()}</a>
 <canvas id="ocean" aria-hidden="true"></canvas>
 
-<header class="site-header" id="top">
+<header class="site-header">
   <a class="brand" href="../index.html#top" aria-label="Pratap Mahalingam, home"><span class="brand-mark">PM</span></a>
   <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><i></i><i></i></span></button>
   <nav class="site-nav" id="site-nav" aria-label="Primary">

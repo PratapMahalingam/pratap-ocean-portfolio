@@ -50,6 +50,15 @@
     syncMode();
   }
 
+  /* back to top: the header is fixed, so give #top links a reliable scroll */
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href="#top"]'); if (!a) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: reduce.matches ? 'auto' : 'smooth' });
+    const t = document.getElementById('top'); t && t.focus({ preventScroll: true });
+    history.replaceState(null, '', location.pathname + location.search);
+  });
+
   /* content reveal: short, one-shot, never gates reading */
   const items = document.querySelectorAll('.reveal');
   if ('IntersectionObserver' in window && !reduce.matches) {
