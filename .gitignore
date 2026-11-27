@@ -2,3 +2,4 @@ review/v1/
 review/*.mp4
 review/ocean-portfolio-preview.html
 __pycache__/
+*.mp4

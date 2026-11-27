@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SIZES = json.loads((ROOT / "tools" / "figure_sizes.json").read_text())
 LIVE = "https://pratap-portfolio-studio-4o3c.vercel.app/work/"
 GH = "https://github.com/PratapMahalingam/"
-RESUME = "https://pratap-portfolio-studio-4o3c.vercel.app/Pratap_Mahalingam_Resume.pdf"
+RESUME = "../assets/docs/Pratap_Mahalingam_Resume.pdf"
 
 P = [
  dict(slug="fintech-fraud-monitor", num="01", title="Fintech Fraud Monitor", cat="AI/ML · Finance", kind="finance",
@@ -245,11 +245,13 @@ def page(p, nxt):
         repro.append(f'<li><span>Code &amp; analysis</span><a class="link-arrow" href="{GH}{p["repo"]}">github.com/PratapMahalingam/{p["repo"]}{ARROW_OUT}</a></li>')
     if p.get("demo"):
         repro.append(f'<li><span>Demo</span><a class="link-arrow" href="{p["demo"]}">Watch the demo{ARROW_OUT}</a></li>')
-    repro.append(f'<li><span>Original case study</span><a class="link-arrow" href="{LIVE}{p["slug"]}">Portfolio 2026 version{ARROW_OUT}</a></li>')
-    secs.append(("code", "Links" if not p.get("repo") else "Reproducibility",
+    nxt_link = f'<a class="cs-next glass-2" href="{nxt["slug"]}.html"><span><small>Next case study · {nxt["num"]}</small><strong>{e(nxt["title"])}</strong></span>{ARROW_R}</a>'
+    if not repro:
+        secs[-1] = (secs[-1][0], secs[-1][1], secs[-1][2] + "\n        " + nxt_link)
+    else:
+      secs.append(("code", "Links" if not p.get("repo") else "Reproducibility",
         f'<h2 id="h-code" class="cs-h"><span class="num">{num()}</span>{"Reproducibility" if p.get("repo") else "Links"}</h2>\n'
-        f'        <ul class="cs-repro">\n          ' + "\n          ".join(repro) + "\n        </ul>\n"
-        f'        <a class="cs-next glass-2" href="{nxt["slug"]}.html"><span><small>Next case study · {nxt["num"]}</small><strong>{e(nxt["title"])}</strong></span>{ARROW_R}</a>'))
+        f'        <ul class="cs-repro">\n          ' + "\n          ".join(repro) + "\n        </ul>\n        " + nxt_link))
 
     toc = "\n".join(f'      <a href="#{sid}">{e(lbl)}</a>' for sid, lbl, _ in secs)
     body = "\n\n".join(f'      <section class="cs-section" id="{sid}" aria-labelledby="h-{sid}">\n        {h}\n      </section>' for sid, _, h in secs)
@@ -318,7 +320,7 @@ def page(p, nxt):
   </div>
 
   <footer class="foot wrap">
-    <p>Figures and results come from the project's repository and the original case study. The ocean is drawn in code and stays still if your device asks for reduced motion.</p>
+    <p>Figures and results come from the project's repository. The ocean is drawn in code and stays still if your device asks for reduced motion.</p>
     <p><a href="#top">Back to top ↑</a></p>
   </footer>
 </main>

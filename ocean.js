@@ -170,7 +170,7 @@
 
     // whale: swims into the distance as the hero scrolls away
     const wa = clamp(1 - hp * 1.05, 0, 1);
-    if (wa > 0.01) drawWhale(wa, hp);
+    if (wa > 0.01) drawWhale(wa, hp, dt);
 
     drawSchools(dt, false, env);
 
@@ -193,12 +193,32 @@
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
 
-  function drawWhale(alpha, hp) {
-    const baseW = mobile ? W * 1.1 : Math.min(W * .6, 900);
+  /* ---------- the whale: a living swimmer ----------
+     - travels a slow path and turns around (narrows like a 3D turn, then mirrors)
+     - tail stroke is a travelling wave, stronger just after a turn
+     - body pitches with each stroke, pectoral fins sweep
+     - exhales a stream of bubbles from the blowhole every few seconds */
+  let whaleBubbles = [], nextBreath = 3;
+  function drawWhale(alpha, hp, dt) {
+    const baseW = mobile ? W * 1.05 : Math.min(W * .5, 780);
     const s = (baseW / 1000) * (1 - .62 * hp);
-    const cx = (mobile ? W * .5 : W * .7) + hp * W * .22 + Math.sin(t * .12) * 24;
-    const cy = (mobile ? H * .30 : H * .56) - hp * H * .30 + Math.sin(t * .35) * 8;
-    const ox = cx - 500 * s, oy = cy - 230 * s;
+    // swim path: x oscillates; facing follows velocity
+    const u = t * .085;                                   // ~74 s for a full lap
+    const travel = Math.sin(u), vel = Math.cos(u);
+    const face = clamp(vel * 5.5, -1, 1);                 // +1 right, -1 left; the turn itself takes ~1 s
+    const turnBoost = 1 + .6 * (1 - Math.abs(face));      // harder strokes while turning
+    const span = mobile ? W * .07 : W * .045;
+    const cx = (mobile ? W * .5 : W * .725) + travel * span + hp * W * .22;
+    const cy = (mobile ? H * .30 : H * .56) - hp * H * .30 + Math.sin(t * .42) * 10 + Math.sin(u * 2) * 14;
+    const om = 1.55;                                      // stroke rate (rad/s)
+    const pitch = .045 * Math.sin(t * om - .7) + .03 * Math.sin(u * 2 + 1) * Math.sign(face || 1);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const sx = Math.sign(face || 1) * (.18 + .82 * Math.abs(face));          // narrows during the turn, never flat
+    const toScreen = (x, y) => {                          // local (0..1000, 0..420) -> screen
+      let lx = (x - 500) * sx, ly = (y - 230);
+      const rx = lx * cp - ly * sp, ry = lx * sp + ly * cp;
+      return [cx + rx * s, cy + ry * s];
+    };
 
     // soft glow behind body
     ctx.globalCompositeOperation = 'lighter';
@@ -210,17 +230,41 @@
     const levels = ['rgba(120,185,240,', 'rgba(150,205,250,', 'rgba(190,228,255,', 'rgba(235,248,255,'];
     const lvlA = [.35, .5, .72, .95];
     const sz = Math.max(1.2, (mobile ? 2.4 : 2.6) * s * 1.4);
-    const finAng = .13 * Math.sin(t * 1.3), fc = Math.cos(finAng), fs = Math.sin(finAng);
+    const amp = 34 * turnBoost;
+    const finAng = .24 * Math.sin(t * om * .55 + .4), fc = Math.cos(finAng), fs = Math.sin(finAng);
+    const shimmer = .88 + .12 * Math.sin(t * 2.2);        // light ripples over the back
     for (let L = 0; L < 4; L++) {
-      ctx.fillStyle = levels[L] + (lvlA[L] * alpha * fade) + ')';
+      ctx.fillStyle = levels[L] + (lvlA[L] * alpha * fade * (L === 3 ? shimmer : 1)) + ')';
       for (let i = 0; i < whale.length; i++) {
         const p = whale[i]; if (p.lvl !== L) continue;
         let x = p.x, y = p.y;
         if (p.fin) { const dx = x - 765, dy = y - 262; x = 765 + dx * fc - dy * fs; y = 262 + dx * fs + dy * fc; }
         const tail = clamp((1000 - x) / 1000, 0, 1);
-        y += Math.sin(t * 1.3 - x * .0055) * 26 * Math.pow(tail, 2.4);
-        ctx.fillRect(ox + x * s, oy + y * s, sz, sz);
+        y += Math.sin(t * om - x * .0075) * amp * Math.pow(tail, 2.2);   // travelling wave, head steady
+        const [X, Y] = toScreen(x, y);
+        ctx.fillRect(X, Y, sz, sz);
       }
+    }
+
+    // breathing: a stream of bubbles from the blowhole
+    if (!reduceMQ.matches && alpha > .3) {
+      nextBreath -= dt;
+      if (nextBreath <= 0) {
+        const [bx, by] = toScreen(870, 148);
+        const n = mobile ? 7 : 12;
+        for (let k = 0; k < n; k++) whaleBubbles.push({ x: bx + rand(-6, 6) * s * 3, y: by - k * 7 * s * 2, r: rand(1.4, 4.2) * Math.max(.6, s * 1.4), v: rand(30, 60), ph: rand(0, 6.28), life: 1 });
+        nextBreath = rand(5, 9);
+      }
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    for (let k = whaleBubbles.length - 1; k >= 0; k--) {
+      const b = whaleBubbles[k];
+      b.y -= b.v * dt; b.x += Math.sin(t * 3 + b.ph) * dt * 10; b.life -= dt * .22;
+      if (b.life <= 0 || b.y < -20) { whaleBubbles.splice(k, 1); continue; }
+      const a = .55 * b.life * alpha;
+      ctx.strokeStyle = `rgba(220,245,255,${a})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(b.x - b.r * .4, b.y - b.r * .5, 1.3, 1.3);
     }
   }
 

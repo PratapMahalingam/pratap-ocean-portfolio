@@ -480,3 +480,5 @@ main,footer{position:relative;z-index:1}
 @media (max-height:700px) and (min-width:641px){.creds{display:none}}
 .cs-results.cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:640px){.cs-results.cols-4{grid-template-columns:minmax(0,1fr)}}
+.site-header{background:linear-gradient(180deg,rgba(2,10,24,.74) 0%,rgba(2,10,24,.38) 70%,rgba(2,10,24,0) 100%)}
+.site-header.scrolled,.menu-open .site-header{background:none}
