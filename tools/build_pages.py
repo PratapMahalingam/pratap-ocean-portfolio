@@ -270,6 +270,15 @@ def page(p, nxt):
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{e(p["title"])} | Pratap Mahalingam</title>
 <meta name="description" content="{e(p["pitch"])} {e(hv)} {e(hl)}.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Pratap Mahalingam">
+<meta property="og:title" content="{e(p["title"])} | Pratap Mahalingam">
+<meta property="og:description" content="{e(p["pitch"])}">
+<meta property="og:url" content="https://pratap-ocean-portfolio.vercel.app/work/{p["slug"]}">
+<meta property="og:image" content="https://pratap-ocean-portfolio.vercel.app/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#031126">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
