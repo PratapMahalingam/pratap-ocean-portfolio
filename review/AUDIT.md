@@ -11,7 +11,7 @@ Branch `design-upgrade`. Baseline tag `baseline-pre-upgrade` (commit 6a66c2b, th
 | Stack | Static HTML/CSS/JS, no build step: `index.html`, `styles.css` (35 KB), `ocean.js` (canvas, 23 KB), `site.js` (4 KB), 13 generated `work/*.html` pages (`tools/build_pages.py`) |
 | Git | `main` is clean and in sync with origin. Work happens on `design-upgrade` (local, not pushed). Production is untouched |
 | Intelligence Atlas / Dragon projects | Not present in this container; nothing touched |
-| Baseline screenshots | `review/baseline/` (38 PNGs: home hero, work, index, research, about, contact, mobile menu and one case study at 1440×900, 768×1024, 390×844 and 320×640). Kept out of git because of their size (45 MB). Captured with the Playwright Node library, the same Chromium engine as Playwright CLI; the CLI was used for the open, console, keyboard and screenshot checks |
+| Baseline screenshots | `review/baseline/` (38 PNGs: home hero, work, index, research, about, contact, mobile menu and one case study at 1440×900, 768×1024, 390×844 and 320×640). Kept out of git because of their size (45 MB). Captured with the Playwright Node library, the same Chromium engine as Playwright CLI; Playwright CLI was used to open the page, read the console and take a screenshot |
 
 ## 2. Tool status
 
