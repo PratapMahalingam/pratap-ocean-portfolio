@@ -93,6 +93,15 @@
     });
   }
 
+  /* showcase video: muted autoplay only while on screen, never under reduced motion */
+  const vid = document.querySelector('.showcase-video');
+  if (vid && 'IntersectionObserver' in window && !reduce.matches) {
+    new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) { vid.preload = 'auto'; const p = vid.play(); p && p.catch(() => {}); }
+      else vid.pause();
+    }), { threshold: .5 }).observe(vid);
+  }
+
   /* case-study table of contents: highlight the section being read */
   const toc = document.querySelectorAll('.cs-toc a');
   if (toc.length && 'IntersectionObserver' in window) {

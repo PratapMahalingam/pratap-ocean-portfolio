@@ -7,3 +7,4 @@ review/baseline/
 .taste-skill/
 .playwright-cli/
 review/after/
+!assets/video/*.mp4
