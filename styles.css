@@ -460,7 +460,7 @@ h2 em,.h2 em{font-style:italic;color:#CFEAFF}
 .cs-results .sig{display:block;margin-top:6px;font-size:13px;line-height:1.45;color:var(--cyan)}
 .cs-results.cols-1{grid-template-columns:minmax(0,1fr)}
 .cs-results.cols-2,.cs-results.cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}
-.cs-results.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cs-results.cols-3{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
 .cs-figs{display:grid;gap:clamp(36px,5vw,64px);margin-top:var(--s-5)}
 .cs-fig .fig-title{display:flex;align-items:baseline;gap:10px;margin-bottom:var(--s-3);font:600 var(--t-base)/1.4 var(--font-sans);color:var(--text)}
 .cs-fig .fig-title span{font:800 13px/1 var(--font-dot);color:var(--cyan)}
@@ -486,7 +486,6 @@ h2 em,.h2 em{font-style:italic;color:#CFEAFF}
   .cs-toc{display:none}
   .cs-top{grid-template-columns:minmax(0,1fr)}
 }
-@media (max-width:1180px){.cs-results.cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){
   .cs-main{padding:20px;border-radius:var(--r-md)}
   .cs-meta{grid-template-columns:minmax(0,1fr)}
