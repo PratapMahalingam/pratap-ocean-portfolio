@@ -1,7 +1,7 @@
 # Portfolio showcase video: style brief and rundown (needs your approval)
 
 Tool: **Bang Motion** v1.19.0. It makes a single HTML file animated with GSAP, then renders it frame by frame to an MP4 (16:9, 1920×1080, 60 fps). Its rules say the style brief and rundown must be approved before any code is written.
-OpenMotion is installed locally (Studio built). Its cloud service (app.open-design.ai) returns 404, so this plan uses Bang Motion. OpenMotion can render the same plan if you prefer.
+OpenMotion's cloud service (app.open-design.ai) returns 404 from here. I built its local Studio (build exit 0) but haven't started or tested it, so this plan uses Bang Motion.
 
 ## Style brief
 - **Theme and feeling:** the portfolio's ocean. Three words: *deep, precise, alive*.

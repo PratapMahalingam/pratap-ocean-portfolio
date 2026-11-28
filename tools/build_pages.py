@@ -294,7 +294,7 @@ def page(p, nxt):
 
 <header class="site-header">
   <a class="brand" href="../index.html#top" aria-label="Pratap Mahalingam, home"><span class="brand-mark">PM</span></a>
-  <a class="header-resume" href="{RESUME}" download aria-label="Download resume (PDF)">CV{DL}</a>
+  <a class="header-resume" href="{RESUME}" download aria-label="CV: download resume (PDF)">CV{DL}</a>
   <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><i></i><i></i></span></button>
   <nav class="site-nav" id="site-nav" aria-label="Primary">
     <a href="../index.html#work">Work</a>

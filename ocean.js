@@ -175,7 +175,9 @@
     if (!calm) {
       const raw = clamp((hp - .12) / .78, 0, 1);
       const D = reduceMQ.matches ? (hp < .5 ? 0 : 1) : raw;
-      drawWhale(1, hp, dt, D);
+      // past ~2 screens the plankton thins out and stops being drawn (cost control behind long reading)
+      const far = clamp((scrollY - H * 1.6) / (H * .8), 0, 1);
+      if (far < 1) drawWhale(1 - far, hp, dt, D);
     }
 
     drawSchools(dt, false, env);
@@ -339,7 +341,8 @@
     for (let L = 0; L < 4; L++) {
       ctx.fillStyle = levels[L] + (lvlA[L] * alpha * fade * (L === 3 ? shimmer : 1) * (coherent + travel * plank)) + ')';
       const sz = sz0 * (1 - .45 * travel);
-      for (let i = 0; i < whale.length; i++) {
+      const stride = D > .999 ? 3 : 1;
+      for (let i = 0; i < whale.length; i += stride) {
         const p = whale[i]; if (p.lvl !== L) continue;
         let x = p.x, y = p.y;
         if (p.fin) { const dx = x - 765, dy = y - 262; x = 765 + dx * fc - dy * fs; y = 262 + dx * fs + dy * fc; }
