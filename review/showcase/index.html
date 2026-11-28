@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en-GB">
+<!-- Made with the Bang Motion skill v1.19.0 by Bang Tutorial (https://youtube.com/bangtutorial) - MIT - https://github.com/bangtutorial/bang-motion -->
+<head>
+<meta charset="utf-8">
+<title>Pratap Mahalingam — showcase</title>
+<!--
+  STYLE BRIEF (approved: review/showcase-storyboard.md)
+  Theme: the portfolio's ocean — deep, precise, alive
+  Concept: "the same particles" — one stable dot population: whale -> name -> evidence -> whale
+  Palette (from the site): ground #020B2D/#061B52, light #0646A8, accent #72D9FF, text #EAF7FF
+  Fonts: Doto 800 (display, the site's name font) / Instrument Serif italic (one label per shot)
+  Motion signature: radial disintegration peaking mid-transition, then lock into the next shape
+  Background motion: breathing light rays + rising marine snow; surface: water gradient + rays + grain
+  Special moment (once): the whale's dots stream into the letters of the name
+  Facts: only the three verified metrics from the site; 0.908 carries "simulated data"
+  Deterministic: every frame is a pure function of tl.time() (seeded PRNG, no clock, no Math.random)
+  ?debug=1 scrub panel · ?clean=1 no autoplay (export) · R restart · Space pause
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@800&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:#010616;overflow:hidden}
+#stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%);overflow:hidden;background:#020B2D}
+#c{position:absolute;inset:0;width:1920px;height:1080px}
+.t{position:absolute;left:0;width:1920px;text-align:center;color:#EAF7FF;opacity:0;will-change:transform,opacity,filter}
+.sub{top:735px;font:800 48px/1 Doto,monospace;letter-spacing:.12em;text-transform:uppercase;color:#CDEEFF}
+.sub span{opacity:0}
+.lab{top:690px;font:italic 400 54px/1.1 "Instrument Serif",Georgia,serif;letter-spacing:.005em}
+.lab small{font-size:38px;color:#9ED8F5}
+.url{top:860px;font:italic 400 58px/1 "Instrument Serif",Georgia,serif;color:#EAF7FF}
+#ui{display:none;position:fixed;left:16px;right:16px;bottom:12px;z-index:9;font:13px/1 system-ui;color:#fff;gap:10px;align-items:center}
+#ui.on{display:flex}#ui input{flex:1}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1920" height="1080"></canvas>
+  <p class="t sub" id="sub" aria-label="Finance × Data × AI"></p>
+  <p class="t lab" id="l1">F1 · Fraud Monitor <small>· simulated data</small></p>
+  <p class="t lab" id="l2">nDCG@10 · BioMed GraphRAG</p>
+  <p class="t lab" id="l3">ROC-AUC · Kepler Vetting</p>
+  <p class="t url" id="url">pratap-ocean-portfolio.vercel.app</p>
+</div>
+<div id="ui"><span id="tt">0.00</span><input id="scrub" type="range" min="0" max="10" step="0.01" value="0"></div>
+<script>
+(() => {
+const DURATION = 10, W = 1920, H = 1080, N = 4200;
+const Q = new URLSearchParams(location.search);
+const stage = document.getElementById('stage'), cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const fit = () => { const s = Math.min(innerWidth / W, innerHeight / H); stage.style.transform = `translate(-50%,-50%) scale(${s})`; };
+addEventListener('resize', fit); fit();
+
+/* ---------- deterministic helpers ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd = mulberry32(20261128);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const ss = x => x * x * (3 - 2 * x);
+const eio = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2;   // power3.inOut
+const eo = x => 1 - Math.pow(1 - x, 3);
+const ei = x => x * x * x;
+
+/* ---------- shape sampling (stable spatial order: left -> right) ---------- */
+function toN(pts){
+  pts.sort((a,b) => a.x - b.x || a.y - b.y);
+  const out = new Array(N);
+  for (let i = 0; i < N; i++) out[i] = pts[Math.floor(i * pts.length / N)];
+  return out;
+}
+function sampleText(lines, size, cx, cy, lh, step){
+  const oc = document.createElement('canvas'); oc.width = W; oc.height = H;
+  const o = oc.getContext('2d'); o.fillStyle = '#fff'; o.textAlign = 'center'; o.textBaseline = 'middle';
+  o.font = `800 ${size}px Doto`;
+  lines.forEach((s, k) => o.fillText(s, cx, cy + (k - (lines.length - 1) / 2) * lh));
+  const d = o.getImageData(0, 0, W, H).data, pts = [];
+  for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) if (d[(y * W + x) * 4 + 3] > 140) pts.push({x, y});
+  return toN(pts);
+}
+function sampleWhale(step){
+  const body = new Path2D();
+  body.moveTo(985,205); body.bezierCurveTo(972,168,905,140,800,132); body.bezierCurveTo(650,120,480,128,360,150);
+  body.bezierCurveTo(270,166,200,186,150,198); body.bezierCurveTo(120,204,98,200,82,192); body.bezierCurveTo(62,168,36,132,8,112);
+  body.bezierCurveTo(40,148,56,184,64,205); body.bezierCurveTo(52,232,32,268,8,298); body.bezierCurveTo(42,278,72,242,86,218);
+  body.bezierCurveTo(104,212,126,214,156,220); body.bezierCurveTo(240,242,360,280,520,286); body.bezierCurveTo(680,292,840,272,930,246);
+  body.bezierCurveTo(972,233,992,220,985,205);
+  const dorsal = new Path2D(); dorsal.moveTo(345,158); dorsal.quadraticCurveTo(318,126,292,130); dorsal.quadraticCurveTo(300,150,286,170); dorsal.closePath();
+  const fin = new Path2D(); fin.moveTo(770,262); fin.bezierCurveTo(735,320,672,382,590,410); fin.bezierCurveTo(608,384,660,322,708,268); fin.closePath();
+  const pr = document.createElement('canvas').getContext('2d'), pts = [];
+  for (let y = 100; y < 420; y += step) for (let x = 0; x < 1000; x += step){
+    const jx = x + (rnd() - .5) * step * .35, jy = y + (rnd() - .5) * step * .35;
+    if (pr.isPointInPath(body, jx, jy) || pr.isPointInPath(dorsal, jx, jy) || pr.isPointInPath(fin, jx, jy)) pts.push({x: jx, y: jy});
+  }
+  // whale space -> world: centred on (960,560), 1.15x
+  return toN(pts.map(p => ({x: 960 + (p.x - 500) * 1.15, y: 560 + (p.y - 260) * 1.15, wx: p.x})));
+}
+
+/* world anchors for each shot */
+const C = {x: 960, y: 470}, Dp = {x: 2460, y: 470}, E = {x: 1560, y: 1370};
+let S = null, P = null;   // scene targets, particle attributes
+function build(){
+  S = {
+    whale: sampleWhale(7),
+    name: sampleText(['PRATAP', 'MAHALINGAM'], 200, 960, 470, 210, 5),
+    c: sampleText(['0.908'], 330, C.x, C.y, 0, 6),
+    e: sampleText(['0.936'], 330, 960, 470, 0, 6)
+  };
+  // shots D and E are drawn into the stage-sized canvas, then moved to their world anchors
+  S.d = sampleText(['0.895'], 330, 960, 470, 0, 6).map(p => ({x: p.x + (Dp.x - 960), y: p.y + (Dp.y - 470)}));
+  S.e = S.e.map(p => ({x: p.x + (E.x - 960), y: p.y + (E.y - 470)}));
+  P = Array.from({length: N}, () => ({ph: rnd() * 6.283, dp: .35 + rnd() * .65, lv: Math.floor(rnd() * 4)}));
+}
+
+/* ---------- time model ---------- */
+// morphs: [t0, t1, from, to, stagger]
+const M = [[1.8, 3.4, 'whale', 'name', .45], [4.8, 5.5, 'name', 'c', .25], [6.4, 6.95, 'c', 'd', .15], [7.7, 8.25, 'd', 'e', .15], [8.9, 9.55, 'e', 'whale', .3]];
+function whaleX(t){ return t < 1.6 ? -1600 * (1 - eo(t / 1.6)) : t > 9.45 ? 1700 * ei(clamp((t - 9.45) / .55, 0, 1)) : 0; }
+function scenePos(name, i, t, out){
+  const p = S[name][i];
+  if (name === 'whale'){
+    const tail = clamp((1000 - p.wx) / 1000, 0, 1);
+    out.x = p.x + whaleX(t); out.y = p.y + Math.sin(t * 3.1 - p.wx * .0075) * 34 * Math.pow(tail, 2.2) + Math.sin(t * .8) * 8;
+  } else {
+    const a = P[i]; out.x = p.x + Math.sin(t * 1.7 + a.ph) * .9; out.y = p.y + Math.cos(t * 1.3 + a.ph) * .9;
+  }
+}
+const A = {x:0,y:0}, B = {x:0,y:0};
+function particle(i, t, out){
+  let m = null, cur = 'whale';
+  for (const k of M){ if (t >= k[1]) cur = k[3]; else if (t >= k[0]) { m = k; break; } }
+  if (!m){ scenePos(cur, i, t, out); return 0; }
+  const p = (t - m[0]) / (m[1] - m[0]);
+  const delay = (i / N) * m[4];
+  const q = clamp((p - delay) / (1 - m[4]), 0, 1);
+  const tr = ss(q), br = Math.sin(Math.PI * q), a = P[i];
+  scenePos(m[2], i, t, A); scenePos(m[3], i, t, B);
+  // radial push from the source's centre + stable phase turbulence (breakup peaks mid-way, returns to 0)
+  const cx = m[2] === 'whale' ? 960 + whaleX(t) : (m[2] === 'name' ? 960 : m[2] === 'c' ? C.x : m[2] === 'd' ? Dp.x : E.x);
+  const cy = m[2] === 'whale' ? 560 : (m[2] === 'name' ? 470 : m[2] === 'c' ? C.y : m[2] === 'd' ? Dp.y : E.y);
+  const rx = A.x - cx, ry = A.y - cy, rl = Math.hypot(rx, ry) || 1;
+  out.x = A.x + (B.x - A.x) * tr + (rx / rl) * 170 * a.dp * br + Math.cos(a.ph) * 120 * br * a.dp;
+  out.y = A.y + (B.y - A.y) * tr + (ry / rl) * 110 * a.dp * br + Math.sin(a.ph * 1.37) * 90 * br * a.dp;
+  return br;
+}
+// camera keyframes [t, x, y, zoom] — eased power3.inOut between keys
+const K = [[0,960,470,1],[1.6,960,560,1],[3.4,960,520,1],[4.8,960,505,1],[5.5,960,470,1.12],[6.4,960,470,1.14],[6.95,2460,470,1.14],
+           [7.7,2460,470,1.16],[8.25,1560,1370,1.14],[8.9,1560,1370,1.16],[9.55,960,560,1],[10,960,560,1]];
+function cam(t){
+  let k = 0; while (k < K.length - 2 && t > K[k + 1][0]) k++;
+  const a = K[k], b = K[k + 1], u = eio(clamp((t - a[0]) / (b[0] - a[0]), 0, 1));
+  return {x: a[1] + (b[1] - a[1]) * u, y: a[2] + (b[2] - a[2]) * u, z: a[3] + (b[3] - a[3]) * u};
+}
+
+/* ---------- background (seeded, time-driven) ---------- */
+const snow = Array.from({length: 140}, () => ({x: rnd() * W, y: rnd() * H, v: 14 + rnd() * 30, r: .6 + rnd() * 1.6, ph: rnd() * 6.28}));
+const grains = [0,1,2,3].map(() => {
+  const g = document.createElement('canvas'); g.width = g.height = 256; const o = g.getContext('2d'), im = o.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4){ const v = rnd() * 255; im.data[i] = im.data[i+1] = im.data[i+2] = v; im.data[i+3] = 22; }
+  o.putImageData(im, 0, 0); return g;
+});
+function background(t, camv){
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0A4CAE'); g.addColorStop(.45, '#06296E'); g.addColorStop(1, '#020B2D');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++){
+    const x = W * (.1 + i * .17) + Math.sin(t * .35 + i * 1.7) * 50 - camv.x * .04;
+    const a = .05 + .035 * Math.sin(t * .9 + i * 2.1);
+    const rg = ctx.createLinearGradient(0, 0, 0, H); rg.addColorStop(0, `rgba(190,232,255,${a})`); rg.addColorStop(1, 'rgba(190,232,255,0)');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.moveTo(x - 20, -10); ctx.lineTo(x + 20, -10); ctx.lineTo(x + 260, H); ctx.lineTo(x + 40, H); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(200,235,255,.35)';
+  for (const s of snow){
+    const y = ((s.y - t * s.v - camv.y * .05) % H + H) % H, x = ((s.x + Math.sin(t * .6 + s.ph) * 12 - camv.x * .08) % W + W) % W;
+    ctx.fillRect(x, y, s.r, s.r);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+function grainAndVignette(t){
+  ctx.fillStyle = ctx.createPattern(grains[Math.floor(t * 24) % 4], 'repeat'); ctx.fillRect(0, 0, W, H);
+  const vg = ctx.createRadialGradient(W/2, H/2, H * .35, W/2, H/2, W * .72);
+  vg.addColorStop(0, 'rgba(1,5,26,0)'); vg.addColorStop(1, 'rgba(1,5,26,.6)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+}
+
+/* ---------- render: a pure function of time ---------- */
+const LV = ['rgba(120,190,245,', 'rgba(160,215,252,', 'rgba(205,236,255,', 'rgba(240,250,255,'], LA = [.45, .6, .8, .95];
+const O = {x:0,y:0}, O2 = {x:0,y:0};
+function render(t){
+  const c = cam(t), c0 = cam(Math.max(0, t - 1/60));
+  background(t, c);
+  ctx.save();
+  ctx.translate(W/2, H/2); ctx.scale(c.z, c.z); ctx.translate(-c.x, -c.y);
+  // soft glow under the subject
+  ctx.globalCompositeOperation = 'lighter';
+  const fx = t < 3.4 || t > 8.9 ? 960 + whaleX(t) : c.x, fy = t < 3.4 || t > 8.9 ? 560 : c.y;
+  const gl = ctx.createRadialGradient(fx, fy, 10, fx, fy, 620); gl.addColorStop(0, 'rgba(70,160,255,.16)'); gl.addColorStop(1, 'rgba(70,160,255,0)');
+  ctx.fillStyle = gl; ctx.fillRect(fx - 640, fy - 640, 1280, 1280);
+  const camMove = Math.hypot(c.x - c0.x, c.y - c0.y);
+  for (let L = 0; L < 4; L++){
+    ctx.fillStyle = ctx.strokeStyle = LV[L] + LA[L] + ')'; ctx.lineWidth = 2.4;
+    for (let i = 0; i < N; i++){
+      if (P[i].lv !== L) continue;
+      const br = particle(i, t, O);
+      const sz = 3.6 * (1 - .35 * br);
+      if (br > .15 || camMove > 6){
+        particle(i, Math.max(0, t - 1/60), O2);                 // directional motion blur: streak along travel
+        // streak = motion relative to the camera (what the eye sees), capped so whips never white out
+        let dx = (O.x - O2.x) - (c.x - c0.x), dy = (O.y - O2.y) - (c.y - c0.y);
+        const len = Math.hypot(dx, dy), cap = 26 / c.z;
+        if (len > cap){ dx *= cap / len; dy *= cap / len; }
+        if (len < .6) ctx.fillRect(O.x - sz/2, O.y - sz/2, sz, sz);
+        else { ctx.beginPath(); ctx.moveTo(O.x, O.y); ctx.lineTo(O.x - dx * 1.4, O.y - dy * 1.4); ctx.stroke(); }
+      } else ctx.fillRect(O.x - sz/2, O.y - sz/2, sz, sz);
+    }
+  }
+  ctx.restore();
+  ctx.globalCompositeOperation = 'source-over';
+  grainAndVignette(t);
+}
+
+/* ---------- DOM text: GSAP timeline (the master clock) ---------- */
+const sub = document.getElementById('sub');
+'Finance × Data × AI'.split('').forEach(ch => { const s = document.createElement('span'); s.textContent = ch; sub.appendChild(s); });
+const tl = gsap.timeline({paused: true});
+const inBlur = (el, t, dx) => tl.fromTo(el, {opacity: 0, x: dx, filter: 'blur(14px)'}, {opacity: 1, x: 0, filter: 'blur(0px)', duration: .45, ease: 'power3.out'}, t);
+const outBlur = (el, t, dx) => tl.to(el, {opacity: 0, x: dx, filter: 'blur(14px)', duration: .3, ease: 'power3.in'}, t);
+tl.set(['.t'], {opacity: 0}, 0);
+tl.set(sub, {opacity: 1}, 3.55);
+tl.to('#sub span', {opacity: 1, duration: .04, stagger: .045, ease: 'none'}, 3.6);
+tl.to(sub, {opacity: 0, filter: 'blur(12px)', y: -20, duration: .3, ease: 'power3.in'}, 4.7);
+inBlur('#l1', 5.45, -60); outBlur('#l1', 6.35, 120);
+inBlur('#l2', 6.9, 80);  outBlur('#l2', 7.62, -120);
+inBlur('#l3', 8.2, -80); outBlur('#l3', 8.85, 60);
+tl.fromTo('#url', {opacity: 0, y: 24, filter: 'blur(10px)'}, {opacity: 1, y: 0, filter: 'blur(0px)', duration: .6, ease: 'power3.out'}, 9.05);
+tl.to({}, {duration: .001}, DURATION - .001);   // timeline length = DURATION
+tl.eventCallback('onUpdate', () => render(tl.time()));
+tl.eventCallback('onComplete', () => tl.play(0));  // loop
+
+function seek(t){ tl.time(t, false); render(t); }
+window.OPENER = {tl, DURATION, seek, ready: false};
+const toggle = () => tl.paused() ? tl.play() : tl.pause();
+addEventListener('keydown', e => { if (e.code === 'Space'){ e.preventDefault(); toggle(); } if (e.key === 'r' || e.key === 'R') tl.play(0); });
+if (Q.has('debug')){
+  const ui = document.getElementById('ui'), sc = document.getElementById('scrub'), tt = document.getElementById('tt');
+  ui.classList.add('on'); sc.oninput = () => { tl.pause(); seek(+sc.value); };
+  gsap.ticker.add(() => { tt.textContent = tl.time().toFixed(2); if (!tl.paused()) sc.value = tl.time(); });
+}
+Promise.all([document.fonts.load('800 200px Doto'), document.fonts.load('italic 54px "Instrument Serif"')]).then(() => document.fonts.ready).then(() => {
+  build(); seek(0); window.OPENER.ready = true; if (!Q.has('clean')) tl.play(0);
+});
+})();
+</script>
+</body>
+</html>
