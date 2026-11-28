@@ -59,14 +59,39 @@
     history.replaceState(null, '', location.pathname + location.search);
   });
 
-  /* content reveal: short, one-shot, never gates reading */
-  const items = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window && !reduce.matches) {
-    const io = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }),
-      { rootMargin: '0px 0px -6% 0px' });
-    items.forEach(el => io.observe(el));
-  } else items.forEach(el => el.classList.add('in'));
-  window.addEventListener('beforeprint', () => items.forEach(el => el.classList.add('in')));
+  /* figure lightbox: research charts at a readable size (progressive: links and images work without it) */
+  const figs = [...document.querySelectorAll('.plate img, .paper-fig img, .paper-img')];
+  if (figs.length && typeof HTMLDialogElement === 'function') {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'lightbox';
+    dlg.setAttribute('aria-label', 'Figure');
+    dlg.innerHTML = '<div class="lb-bar"><p class="lb-cap"></p><button class="lb-close" type="button">Close<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>'
+      + '<p class="lb-hint">Drag sideways to read the whole figure.</p><div class="lb-stage"></div>';
+    document.body.appendChild(dlg);
+    const big = document.createElement('img'), cap = dlg.querySelector('.lb-cap');
+    let opener = null;
+    const open = (img, btn) => {
+      opener = btn; if (!big.isConnected) dlg.querySelector('.lb-stage').appendChild(big); big.src = img.currentSrc || img.src; big.alt = img.alt; cap.textContent = img.alt;
+      dlg.showModal(); doc.classList.add('lightbox-open');
+      dlg.querySelector('.lb-stage').scrollTo(0, 0);
+      dlg.querySelector('.lb-close').focus();
+    };
+    dlg.addEventListener('close', () => { doc.classList.remove('lightbox-open'); opener && opener.focus({ preventScroll: true }); });
+    dlg.querySelector('.lb-close').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.classList.contains('lb-stage')) dlg.close(); });
+    figs.forEach((img) => {
+      const wrap = document.createElement('span'); wrap.className = 'fig-wrap';
+      img.parentNode.insertBefore(wrap, img); wrap.appendChild(img);
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'zoom';
+      btn.setAttribute('aria-label', 'Enlarge figure: ' + img.alt);
+      btn.innerHTML = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 3H3v4M9 13h4V9M3 3l4 4M13 13l-4-4"/></svg>Enlarge';
+      wrap.appendChild(btn);
+      img.classList.add('zoomable');
+      btn.addEventListener('click', () => open(img, btn));
+      img.addEventListener('click', () => open(img, btn));
+    });
+  }
 
   /* case-study table of contents: highlight the section being read */
   const toc = document.querySelectorAll('.cs-toc a');

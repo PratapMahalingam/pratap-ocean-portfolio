@@ -279,7 +279,8 @@ def page(p, nxt):
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="627">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#031126">
+<meta name="theme-color" content="#020B2D">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Doto:wght@800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -293,6 +294,7 @@ def page(p, nxt):
 
 <header class="site-header">
   <a class="brand" href="../index.html#top" aria-label="Pratap Mahalingam, home"><span class="brand-mark">PM</span></a>
+  <a class="header-resume" href="{RESUME}" download aria-label="Download resume (PDF)">CV{DL}</a>
   <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><i></i><i></i></span></button>
   <nav class="site-nav" id="site-nav" aria-label="Primary">
     <a href="../index.html#work">Work</a>
@@ -310,7 +312,7 @@ def page(p, nxt):
     <h1 id="cs-title" class="cs-title">{e(p["title"])}</h1>
     <p class="cs-lead">{e(p["pitch"])}</p>
     <div class="cs-top">
-      <div class="cs-headline glass-3">
+      <div class="cs-headline glass-2">
         <p class="stat"><span class="{hcls}">{e(hv)}</span><span class="stat-label">{e(hl)}</span></p>
       </div>
       <dl class="cs-meta">

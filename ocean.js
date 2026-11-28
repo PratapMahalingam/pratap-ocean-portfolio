@@ -129,9 +129,9 @@
 
     // water column
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, mix([12, 86, 150], [3, 16, 34], Math.pow(depth, .7)));
-    g.addColorStop(.55, mix([5, 44, 92], [2, 9, 20], Math.pow(depth, .7)));
-    g.addColorStop(1, mix([2, 16, 38], [1, 4, 10], depth));
+    g.addColorStop(0, mix([6, 70, 168], [4, 20, 70], Math.pow(depth, .7)));
+    g.addColorStop(.55, mix([6, 40, 112], [2, 12, 48], Math.pow(depth, .7)));
+    g.addColorStop(1, mix([3, 20, 72], [1, 6, 28], depth));
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
@@ -169,9 +169,14 @@
     // far fish behind whale
     drawSchools(dt, true, env);
 
-    // whale: swims into the distance as the hero scrolls away
-    const wa = clamp(1 - hp * 1.05, 0, 1);
-    if (wa > 0.01) drawWhale(wa, hp, dt);
+    // whale: as the hero scrolls away, its own dots disintegrate into drifting plankton;
+    // scrolling back reassembles the same particles (video-to-particle-field: one stable population,
+    // three stages — coherent, breakup peaking mid-way, coherent destination).
+    if (!calm) {
+      const raw = clamp((hp - .12) / .78, 0, 1);
+      const D = reduceMQ.matches ? (hp < .5 ? 0 : 1) : raw;
+      drawWhale(1, hp, dt, D);
+    }
 
     drawSchools(dt, false, env);
 
@@ -190,7 +195,7 @@
 
     // gentle vignette keeps text edges calm
     const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .8);
-    vg.addColorStop(0, 'rgba(0,4,12,0)'); vg.addColorStop(1, 'rgba(0,4,12,.55)');
+    vg.addColorStop(0, 'rgba(1,5,26,0)'); vg.addColorStop(1, 'rgba(1,5,26,.55)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
 
@@ -200,7 +205,7 @@
      Touch ripple: dots near the pointer part around it and flow back. */
   const W8 = { x: 0, y: 0, vx: 0, vy: 0, face: 1, mode: 'cruise', modeT: 0, tx: 0, ty: 0,
                phase: 0, freq: 1.5, amp: 34, init: false, breath: 3, startleCool: 0 };
-  let whaleBubbles = [], wOX = null, wOY = null, lastBox = null;
+  let whaleBubbles = [], wOX = null, wOY = null, lastBox = null, dU, dV, dPh, dDp;
   const ptr = { x: -9999, y: -9999, t: -99, vx: 0, vy: 0, down: false };
   function region() {
     return mobile ? { x0: W * .40, x1: W * .60, y0: H * .22, y1: H * .36, vmax: 20 }
@@ -284,12 +289,13 @@
     if (W8.breath <= 0 && W8.mode !== 'startle') { emitBubbles(mobile ? 7 : 12, W8.s || .5, false); W8.breath = rand(5, 10); }
   }
 
-  function drawWhale(alpha, hp, dt) {
+  function drawWhale(alpha, hp, dt, D = 0) {
     if (!reduceMQ.matches) updateWhale(dt);
     else if (!W8.init) { const R = region(); W8.x = (R.x0 + R.x1) / 2; W8.y = (R.y0 + R.y1) / 2; W8.init = true; }
     const baseW = mobile ? W * 1.05 : Math.min(W * .5, 780);
-    const s = (baseW / 1000) * (1 - .62 * hp); W8.s = s;
-    const cx = W8.x + hp * W * .22, cy = W8.y - hp * H * .30 + Math.sin(t * .42) * 6;
+    const s = (baseW / 1000) * (1 - .25 * hp); W8.s = s;
+    const cx = W8.x + hp * W * .08, cy = W8.y - hp * H * .10 + Math.sin(t * .42) * 6;
+    const travel = D * D * (3 - 2 * D), breakup = Math.sin(Math.PI * D), coherent = 1 - travel;
     const speed = Math.hypot(W8.vx, W8.vy);
     const travelPitch = clamp(Math.atan2(W8.vy, Math.abs(W8.vx) + 8) * .7, -.2, .2) * (W8.face >= 0 ? 1 : -1);
     const pitch = travelPitch + .04 * Math.sin(W8.phase - .7);
@@ -301,25 +307,38 @@
     };
     W8.headPt = toScreen(870, 148);
     const bw = 520 * s * Math.max(.3, Math.abs(sx)), bh = 210 * s;
-    lastBox = { x0: cx - bw, x1: cx + bw, y0: cy - bh, y1: cy + bh };
+    lastBox = D < .3 ? { x0: cx - bw, x1: cx + bw, y0: cy - bh, y1: cy + bh } : null;
 
     ctx.globalCompositeOperation = 'lighter';
     const gl = ctx.createRadialGradient(cx, cy, 10, cx, cy, 520 * s);
-    gl.addColorStop(0, `rgba(80,170,255,${(.22 + (W8.mode === 'startle' ? .08 : 0)) * alpha})`); gl.addColorStop(1, 'rgba(80,170,255,0)');
+    gl.addColorStop(0, `rgba(80,170,255,${(.22 + (W8.mode === 'startle' ? .08 : 0)) * alpha * coherent})`); gl.addColorStop(1, 'rgba(80,170,255,0)');
     ctx.fillStyle = gl; ctx.fillRect(cx - 560 * s, cy - 560 * s, 1120 * s, 1120 * s);
 
-    if (!wOX || wOX.length !== whale.length) { wOX = new Float32Array(whale.length); wOY = new Float32Array(whale.length); }
+    if (!wOX || wOX.length !== whale.length) {
+      const n = whale.length;
+      wOX = new Float32Array(n); wOY = new Float32Array(n);
+      // stable per-particle identity: destination in the water column, phase and depth
+      dU = new Float32Array(n); dV = new Float32Array(n); dPh = new Float32Array(n); dDp = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const p = whale[i];
+        dU[i] = clamp(.04 + .92 * (p.x / 1000) + rand(-.09, .09), .02, .98);
+        dV[i] = clamp(.1 + .8 * ((p.y - 100) / 320) + rand(-.3, .3), .04, .96);
+        dPh[i] = rand(0, 6.283); dDp[i] = rand(.35, 1);
+      }
+    }
     const fade = mobile ? .6 : 1;
     const levels = ['rgba(120,185,240,', 'rgba(150,205,250,', 'rgba(190,228,255,', 'rgba(235,248,255,'];
     const lvlA = [.35, .5, .72, .95];
-    const sz = Math.max(1.2, (mobile ? 2.4 : 2.6) * s * 1.4);
+    const sz0 = Math.max(1.2, (mobile ? 2.4 : 2.6) * s * 1.4);
+    const plank = mobile ? .3 : .38;   // destination opacity: faint plankton behind reading content
     const finAng = .24 * Math.sin(W8.phase * .55 + .4) + (W8.mode === 'startle' ? .15 : 0), fc = Math.cos(finAng), fs = Math.sin(finAng);
     const shimmer = .88 + .12 * Math.sin(t * 2.2);
-    const touching = !reduceMQ.matches && t - ptr.t < 1.5 && alpha > .2;
+    const touching = !reduceMQ.matches && t - ptr.t < 1.5 && D < .3;
     const RR = mobile ? 80 : 120, RR2 = RR * RR;
     const kIn = Math.min(1, dt * 9), kOut = Math.min(1, dt * 2.6);
     for (let L = 0; L < 4; L++) {
-      ctx.fillStyle = levels[L] + (lvlA[L] * alpha * fade * (L === 3 ? shimmer : 1)) + ')';
+      ctx.fillStyle = levels[L] + (lvlA[L] * alpha * fade * (L === 3 ? shimmer : 1) * (coherent + travel * plank)) + ')';
+      const sz = sz0 * (1 - .45 * travel);
       for (let i = 0; i < whale.length; i++) {
         const p = whale[i]; if (p.lvl !== L) continue;
         let x = p.x, y = p.y;
@@ -335,6 +354,16 @@
         }
         const k = (txo || tyo) ? kIn : kOut;
         wOX[i] += (txo - wOX[i]) * k; wOY[i] += (tyo - wOY[i]) * k;
+        if (D > 0) {
+          // destination: a stable spot in the water, drifting slowly
+          const ph = dPh[i], dp = dDp[i];
+          const tx = dU[i] * W + Math.sin(t * .11 + ph) * 26 * dp, ty = dV[i] * H + Math.cos(t * .09 + ph * 1.3) * 18 * dp;
+          // breakup: radial push from the whale's centre + phase turbulence, peaking mid-transition
+          const rx = X - cx, ry = Y - cy, rl = Math.hypot(rx, ry) || 1;
+          const bx = (rx / rl) * 140 * dp * breakup + Math.cos(ph) * W * .05 * breakup * dp;
+          const by = (ry / rl) * 92 * dp * breakup + Math.sin(ph * 1.37) * H * .06 * breakup * dp;
+          X = X + (tx - X) * travel + bx; Y = Y + (ty - Y) * travel + by;
+        }
         ctx.fillRect(X + wOX[i], Y + wOY[i], sz, sz);
       }
     }
@@ -344,7 +373,7 @@
       const b = whaleBubbles[k];
       b.y -= b.v * dt; b.x += Math.sin(t * 3 + b.ph) * dt * 10; b.life -= dt * .22;
       if (b.life <= 0 || b.y < -20) { whaleBubbles.splice(k, 1); continue; }
-      const a = .55 * b.life * alpha;
+      const a = .55 * b.life * alpha * coherent;
       ctx.strokeStyle = `rgba(220,245,255,${a})`; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.283); ctx.stroke();
       ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(b.x - b.r * .4, b.y - b.r * .5, 1.3, 1.3);
@@ -403,7 +432,11 @@
   }
 
   /* ---------- loop & lifecycle ---------- */
+  // Behind reading content the scene is faint, so it repaints at ~30 fps there to save battery.
+  // In the hero (and while the whale is visible) it runs at the display's full rate.
   function frame(now) {
+    const behind = calm || scrollY > H * 1.1;
+    if (behind && now - last < 30) { raf = running ? requestAnimationFrame(frame) : 0; return; }
     const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; t += dt;
     draw(dt);
     raf = running ? requestAnimationFrame(frame) : 0;

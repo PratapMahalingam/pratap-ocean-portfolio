@@ -16,7 +16,8 @@
 <meta property="og:image:alt" content="Pratap Mahalingam, Finance × Data × AI: a dot-matrix whale swimming in a deep-blue ocean">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://pratap-ocean-portfolio.vercel.app/assets/og-image.jpg">
-<meta name="theme-color" content="#03101f">
+<meta name="theme-color" content="#020B2D">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Doto:wght@800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -32,6 +33,7 @@
 
 <header class="site-header">
   <a class="brand" href="#top" aria-label="Pratap Mahalingam, back to top"><span class="brand-mark">PM</span></a>
+  <a class="header-resume" href="assets/docs/Pratap_Mahalingam_Resume.pdf" download aria-label="Download resume (PDF)">CV<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v8m0 0-3.5-3.5M8 11l3.5-3.5M3 13.5h10"/></svg></a>
   <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><i></i><i></i></span></button>
   <nav class="site-nav" id="site-nav" aria-label="Primary">
     <a href="#work">Work</a>
@@ -69,23 +71,20 @@
 <section id="work" class="section" aria-labelledby="work-title">
   <div class="wrap">
     <header class="section-head">
-      <p class="eyebrow-label"><span class="num">01</span> Work</p>
-      <h2 id="work-title" class="display"><em>Selected</em> work</h2>
+      <h2 id="work-title"><em>Selected</em> work</h2>
       <p class="section-note">Three featured projects, then the full index. Every figure comes from the project's own repository, unrounded. <span class="toolkit">Core tools: Python · SQL · Excel · Power BI · Tableau · Dataiku · scikit-learn · LightGBM</span></p>
     </header>
 
     <!-- Featured 01 -->
-    <article class="feature reveal" aria-labelledby="p1">
-      <div class="feature-intro">
-        <p class="meta-line"><span class="num">01</span><span>AI/ML · Finance</span></p>
-        <h3 id="p1" class="feature-title">Fintech Fraud Monitor</h3>
-        <p class="feature-pitch">A streaming monitor that scores every card transaction the moment it arrives.</p>
-      </div>
+    <article class="feature glass-2" aria-labelledby="p1">
       <figure class="plate feature-fig">
         <img src="assets/work/fraud_roc_pr_curves.webp" width="1600" height="670" alt="ROC and precision-recall curves for the fraud model" fetchpriority="high">
         <figcaption>ROC and precision-recall curves. From the project repository.</figcaption>
       </figure>
-      <div class="feature-body glass-3">
+      <div class="feature-body">
+        <p class="meta-line"><span class="num">01</span><span>AI/ML · Finance</span></p>
+        <h3 id="p1" class="h3 feature-title">Fintech Fraud Monitor</h3>
+        <p class="feature-pitch">A streaming monitor that scores every card transaction the moment it arrives.</p>
         <p class="stat"><span class="stat-value">0.908</span><span class="stat-label">F1 score on 555,719 held-out simulated card transactions</span></p>
         <p class="stat-support">False alarms 28,825 → 81 and recall 54.6% → 86.3% against the rules. Median scoring time 0.38 ms.</p>
         <dl class="facts">
@@ -102,17 +101,15 @@
     </article>
 
     <!-- Featured 02 -->
-    <article class="feature feature-alt reveal" aria-labelledby="p2">
-      <div class="feature-intro">
-        <p class="meta-line"><span class="num">02</span><span>AI/ML · Research</span></p>
-        <h3 id="p2" class="feature-title">BioMed GraphRAG Evidence</h3>
-        <p class="feature-pitch">Testing whether an entity graph helps retrieval, or just the extra documents it brings.</p>
-      </div>
+    <article class="feature glass-2 feature-alt" aria-labelledby="p2">
       <figure class="plate feature-fig">
         <img src="assets/work/graphrag_budget_curve.webp" width="930" height="570" alt="Retrieval performance as the document budget grows, graph expansion versus matched baseline" loading="lazy">
         <figcaption>Performance as the document budget grows. From the project repository.</figcaption>
       </figure>
-      <div class="feature-body glass-3">
+      <div class="feature-body">
+        <p class="meta-line"><span class="num">02</span><span>AI/ML · Research</span></p>
+        <h3 id="p2" class="h3 feature-title">BioMed GraphRAG Evidence</h3>
+        <p class="feature-pitch">Testing whether an entity graph helps retrieval, or just the extra documents it brings.</p>
         <p class="stat"><span class="stat-value is-range">0.799 → 0.895</span><span class="stat-label">nDCG@10 over BM25 on 188 SciFact claims</span></p>
         <p class="stat-support">Recall@1 0.684 → 0.783. The entity graph itself added +0.001 nDCG@10.</p>
         <dl class="facts">
@@ -129,17 +126,15 @@
     </article>
 
     <!-- Featured 03 -->
-    <article class="feature reveal" aria-labelledby="p3">
-      <div class="feature-intro">
-        <p class="meta-line"><span class="num">03</span><span>AI/ML · Research</span></p>
-        <h3 id="p3" class="feature-title">Kepler Exoplanet Vetting</h3>
-        <p class="feature-pitch">Do a model's feature importances agree with how astronomers vet planet candidates?</p>
-      </div>
+    <article class="feature glass-2" aria-labelledby="p3">
       <figure class="plate feature-fig">
         <img src="assets/work/kepler_shap_summary_physical.webp" width="1162" height="910" alt="SHAP summary plot for the physical-parameter Kepler model" loading="lazy">
         <figcaption>SHAP summary for the physical-parameter model. From the project repository.</figcaption>
       </figure>
-      <div class="feature-body glass-3">
+      <div class="feature-body">
+        <p class="meta-line"><span class="num">03</span><span>AI/ML · Research</span></p>
+        <h3 id="p3" class="h3 feature-title">Kepler Exoplanet Vetting</h3>
+        <p class="feature-pitch">Do a model's feature importances agree with how astronomers vet planet candidates?</p>
         <p class="stat"><span class="stat-value">0.936</span><span class="stat-label">ROC-AUC on physical parameters alone, 9,564 NASA Exoplanet Archive objects</span></p>
         <p class="stat-support">0.969 with centroid diagnostics. Centroid-offset false positives detected: 66% → 95%.</p>
         <dl class="facts">
@@ -156,14 +151,13 @@
     </article>
 
     <!-- Index of the remaining ten -->
-    <div class="index reveal" id="index">
+    <div class="index" id="index">
       <div class="index-head">
-        <h3 class="display display-sm"><em>Index</em> <sup>04–13</sup></h3>
+        <h3 class="h3">More projects</h3>
         <p class="index-note">The remaining ten projects. Code links appear where a public repository exists.</p>
       </div>
       <ol class="index-list" start="4">
         <li class="entry">
-          <span class="entry-num" aria-hidden="true">04</span>
           <div class="entry-main">
             <p class="entry-cat" data-num="04">AI/ML · Research</p>
             <h4 class="entry-title">Spatial Transcriptomics GNN</h4>
@@ -176,7 +170,6 @@
           </div>
         </li>
         <li class="entry">
-          <span class="entry-num" aria-hidden="true">05</span>
           <div class="entry-main">
             <p class="entry-cat" data-num="05">AI/ML · Research</p>
             <h4 class="entry-title">ProteinGym Fitness Prediction</h4>
@@ -189,7 +182,6 @@
           </div>
         </li>
         <li class="entry">
-          <span class="entry-num" aria-hidden="true">06</span>
           <div class="entry-main">
             <p class="entry-cat" data-num="06">Research</p>
             <h4 class="entry-title">MICrONS Connectome</h4>
@@ -202,7 +194,6 @@
           </div>
         </li>
         <li class="entry">
-          <span class="entry-num" aria-hidden="true">07</span>
           <div class="entry-main">
             <p class="entry-cat" data-num="07">AI/ML · Research</p>
             <h4 class="entry-title">EEG Movement Decoding</h4>
@@ -215,7 +206,6 @@
           </div>
         </li>
         <li class="entry">
-          <span class="entry-num" aria-hidden="true">08</span>
           <div class="entry-main">
             <p class="entry-cat" data-num="08">Research</p>
             <h4 class="entry-title">Motor Cortex Spike Trains</h4>
@@ -228,7 +218,6 @@
           </div>
         </li>
         <li class="entry">
-          <span class="entry-num" aria-hidden="true">09</span>
           <div class="entry-main">
             <p class="entry-cat" data-num="09">Research · Analytics</p>
             <h4 class="entry-title">Neuron Morphology</h4>
@@ -241,7 +230,6 @@
           </div>
         </li>
         <li class="entry">
-          <span class="entry-num" aria-hidden="true">10</span>
           <div class="entry-main">
             <p class="entry-cat" data-num="10">Research · Analytics</p>
             <h4 class="entry-title">Allen Brain Atlas Gene Expression</h4>
@@ -254,7 +242,6 @@
           </div>
         </li>
         <li class="entry">
-          <span class="entry-num" aria-hidden="true">11</span>
           <div class="entry-main">
             <p class="entry-cat" data-num="11">Analytics · AI/ML</p>
             <h4 class="entry-title">FlightGuard AI</h4>
@@ -267,7 +254,6 @@
           </div>
         </li>
         <li class="entry">
-          <span class="entry-num" aria-hidden="true">12</span>
           <div class="entry-main">
             <p class="entry-cat" data-num="12">Finance · Analytics</p>
             <h4 class="entry-title">Economics of Cybercrime</h4>
@@ -280,7 +266,6 @@
           </div>
         </li>
         <li class="entry">
-          <span class="entry-num" aria-hidden="true">13</span>
           <div class="entry-main">
             <p class="entry-cat" data-num="13">Finance</p>
             <h4 class="entry-title">Sony Group Equity Research</h4>
@@ -300,15 +285,15 @@
 <!-- ============ SCREEN 4 — RESEARCH ============ -->
 <section id="research" class="section deeper" aria-labelledby="research-title">
   <div class="section-head wrap">
-    <p class="kicker">02 / Research</p>
     <h2 id="research-title">Research questions and controls</h2>
     <p class="section-note">Each study lists its question, data, baseline or null model, evaluation and, where I recorded them, limitations. All three test on donors, proteins or subjects the model never saw in training.</p>
   </div>
 
-  <article class="paper wrap reveal" aria-labelledby="r1">
+  <div class="wrap">
+  <article class="paper glass-3" aria-labelledby="r1">
     <div class="paper-head">
-      <p class="tag"><span>R1</span> Spatial transcriptomics · Graph neural networks</p>
-      <h3 id="r1">Spatial Transcriptomics GNN</h3>
+      <p class="tag">Spatial transcriptomics · Graph neural networks</p>
+      <h3 class="h3" id="r1">Spatial Transcriptomics GNN</h3>
     </div>
     <div class="paper-grid">
       <dl class="protocol">
@@ -317,7 +302,7 @@
         <div><dt>Method</dt><dd>GraphSAGE in PyTorch Geometric on the real spatial graph.</dd></div>
         <div><dt>Baselines &amp; null</dt><dd>Baseline without the spatial graph (0.551 macro-F1); degree-preserving rewired graph with identical degrees (0.493).</dd></div>
         <div><dt>Evaluation</dt><dd>Donors held out from training; macro-F1 reported per section and as a mean.</dd></div>
-        <div><dt>Result</dt><dd><b>0.551 → 0.592</b> macro-F1 on unseen donors, better on 10 of 12 sections (p = 0.007). The real graph beat the rewired graph on 12/12 sections (p = 0.0005).</dd></div>
+        <div class="res"><dt>Result</dt><dd><b>0.551 → 0.592</b> macro-F1 on unseen donors, better on 10 of 12 sections (p = 0.007). The real graph beat the rewired graph on 12/12 sections (p = 0.0005).</dd></div>
         <div class="lim"><dt>Limitations</dt><dd>The gain was uneven (+0.006 on one of three donors), and the thin outer layers L1–L2 got worse.</dd></div>
         <div><dt>Code</dt><dd><a href="https://github.com/PratapMahalingam/spatial-transcriptomics-gnn">github.com/PratapMahalingam/spatial-transcriptomics-gnn</a></dd></div>
       </dl>
@@ -330,35 +315,36 @@
     </div>
     <p class="links"><a class="link-strong" href="work/spatial-transcriptomics-gnn.html">Read the case study <span aria-hidden="true">→</span></a></p>
   </article>
+  </div>
 
   <div class="paper-pair wrap">
-    <article class="paper compact reveal" aria-labelledby="r2">
-      <p class="tag"><span>R2</span> Protein fitness · ML generalisation</p>
-      <h3 id="r2">ProteinGym Fitness Prediction</h3>
-      <img src="assets/work/proteingym_ridge_vs_zero_shot.webp" width="750" height="750" alt="Per-assay Spearman correlation, ridge regression versus zero-shot ESM-2" loading="lazy">
+    <article class="paper compact glass-3" aria-labelledby="r2">
+      <p class="tag">Protein fitness · ML generalisation</p>
+      <h3 class="h3" id="r2">ProteinGym Fitness Prediction</h3>
+      <img class="paper-img" src="assets/work/proteingym_ridge_vs_zero_shot.webp" width="750" height="750" alt="Per-assay Spearman correlation, ridge regression versus zero-shot ESM-2" loading="lazy">
       <dl class="protocol">
         <div><dt>Question</dt><dd>Can a mutation-effect model predict fitness for proteins it never saw in training, beyond new mutants of proteins it already knows?</dd></div>
         <div><dt>Dataset</dt><dd>201 ProteinGym assays; 644,457 mutants across 173 proteins.</dd></div>
         <div><dt>Method</dt><dd>Ridge regression on ESM-2 embeddings and masked-marginal scores.</dd></div>
         <div><dt>Baselines</dt><dd>Substitution-only baseline (ρ 0.332); zero-shot ESM-2 (ρ 0.203).</dd></div>
         <div><dt>Evaluation</dt><dd>Five-fold protein-held-out cross-validation; mean Spearman ρ.</dd></div>
-        <div><dt>Result</dt><dd><b>ρ 0.412</b> mean across 201 assays.</dd></div>
+        <div class="res"><dt>Result</dt><dd><b>ρ 0.412</b> mean across 201 assays.</dd></div>
         <div><dt>Code</dt><dd><a href="https://github.com/PratapMahalingam/proteingym-fitness-prediction">proteingym-fitness-prediction</a></dd></div>
       </dl>
       <p class="links"><a class="link-strong" href="work/proteingym-fitness-prediction.html">Read the case study <span aria-hidden="true">→</span></a></p>
     </article>
 
-    <article class="paper compact reveal" aria-labelledby="r3">
-      <p class="tag"><span>R3</span> EEG · Neural decoding</p>
-      <h3 id="r3">EEG Movement Decoding</h3>
-      <img src="assets/work/eeg_results.webp" width="1600" height="498" alt="Per-subject accuracy, confusion matrix and mu-band topography" loading="lazy">
+    <article class="paper compact glass-3" aria-labelledby="r3">
+      <p class="tag">EEG · Neural decoding</p>
+      <h3 class="h3" id="r3">EEG Movement Decoding</h3>
+      <img class="paper-img" src="assets/work/eeg_results.webp" width="1600" height="498" alt="Per-subject accuracy, confusion matrix and mu-band topography" loading="lazy">
       <dl class="protocol">
         <div><dt>Question</dt><dd>From a 3-second window of 64-channel EEG, can a classifier tell rest from opening and closing a fist in people absent from training?</dd></div>
         <div><dt>Dataset</dt><dd>64-channel EEG, 20 subjects.</dd></div>
         <div><dt>Method</dt><dd>MNE-Python pipeline, 256 band-power features, logistic regression.</dd></div>
         <div><dt>Baseline</dt><dd>Chance level 49.7%; permutation test for significance.</dd></div>
         <div><dt>Evaluation</dt><dd>Subject-wise cross-validation.</dd></div>
-        <div><dt>Result</dt><dd><b>68.7%</b> accuracy, ROC-AUC 0.77, permutation p ≈ 0.01.</dd></div>
+        <div class="res"><dt>Result</dt><dd><b>68.7%</b> accuracy, ROC-AUC 0.77, permutation p ≈ 0.01.</dd></div>
         <div class="lim"><dt>Limitations</dt><dd>Real (not imagined) movement; muscle artifacts in the 30–45 Hz band were not ruled out.</dd></div>
         <div><dt>Code</dt><dd><a href="https://github.com/PratapMahalingam/neuro-eeg-classifier">neuro-eeg-classifier</a></dd></div>
       </dl>
@@ -371,18 +357,20 @@
 <!-- ============ SCREEN 5 — ABOUT ============ -->
 <section id="about" class="section deepest" aria-labelledby="about-title">
   <div class="section-head wrap">
-    <p class="kicker">03 / About</p>
     <h2 id="about-title">About me</h2>
   </div>
   <div class="about wrap">
-    <div class="about-intro reveal">
-      <p class="bio">I'm an early-career finance, data and AI professional with an MBA in Artificial Intelligence &amp; Business Analytics. In several projects I test a claim against a fair control. Does an entity graph help retrieval, or only the extra documents it brings? Does a fraud model beat the rules analysts already use?</p>
-      <p class="open-to"><b>Open to</b> Data Analyst, Business Analyst, Financial Analyst, Research Analyst, Risk Analyst or Junior AI Analyst roles, in Dubai or remote.</p>
+    <div class="about-intro glass-2">
+      <div class="about-text">
+        <p class="bio">I'm an early-career finance, data and AI professional with an MBA in Artificial Intelligence &amp; Business Analytics. In several projects I test a claim against a fair control. Does an entity graph help retrieval, or only the extra documents it brings? Does a fraud model beat the rules analysts already use?</p>
+        <p class="open-to"><b>Open to</b> Data Analyst, Business Analyst, Financial Analyst, Research Analyst, Risk Analyst or Junior AI Analyst roles, in Dubai or remote.</p>
+      </div>
+      <img class="about-art" src="assets/art-whale-cyanotype.webp" width="1600" height="1000" alt="Cyanotype-style print of a whale and kelp, drawn in code" loading="lazy">
     </div>
 
     <div class="cols">
-      <div class="col reveal">
-        <h3>Experience</h3>
+      <div class="col glass-2">
+        <h3 class="h3">Experience</h3>
         <ol class="timeline">
           <li><time>Oct 2026 – Present</time><b>AI Research Contributor, Project Odin</b><span>Mercor</span><p>Evaluate AI-generated research for factual accuracy, clarity and consistency; flag unsupported statements and gaps in reasoning. Validate source-backed findings and write structured documentation for reviewers.</p></li>
           <li><time>Sep 2026 – Present</time><b>Data Science &amp; AI Trainee</b><span>Matsuo-Iwasawa Lab, University of Tokyo (GCI World)</span><p>Prepare and clean analytical datasets; apply statistical reasoning and model assessment, and explain findings and their limitations.</p></li>
@@ -390,15 +378,15 @@
           <li><time>Jun – Jul 2023</time><b>Product Management Training Programme</b><span>Internshala</span><p>Researched users and competitors, mapped user journeys and documented requirements.</p></li>
         </ol>
       </div>
-      <div class="col reveal">
-        <h3>Education</h3>
+      <div class="col glass-2">
+        <h3 class="h3">Education</h3>
         <ul class="edu">
           <li><b>MBA, Artificial Intelligence &amp; Business Analytics</b><span>Middlesex University Dubai · 2026 · Merit</span></li>
           <li><b>BBA, Finance &amp; Business Analytics</b><span>SRM Institute of Science and Technology · GPA 7.91/10</span></li>
           <li><b>Graduate coursework, Health Informatics</b><span>Michigan Technological University · 2024 · one semester, GPA 4.0/4.0, degree not completed</span></li>
           <li><b>Machine Learning &amp; Core Designer Practitioner</b><span>Dataiku · Certification · May 2026</span></li>
         </ul>
-        <h3>Skills</h3>
+        <h3 class="h3">Skills</h3>
         <dl class="skills">
           <div><dt>Finance &amp; business</dt><dd>Three-statement modelling · Forecasting · Scenario analysis · CAPM · Competitor research · KPI reporting · Process mapping</dd></div>
           <div><dt>Data &amp; AI</dt><dd>Python · SQL · Excel · Power BI · Tableau · Dataiku · Regression · Dashboards · Model evaluation</dd></div>
@@ -412,9 +400,8 @@
 
 <!-- ============ SCREEN 6 — CONTACT ============ -->
 <section id="contact" class="section contact" aria-labelledby="contact-title">
-  <div class="wrap reveal">
-    <div class="contact-card">
-      <p class="kicker">04 / Contact</p>
+  <div class="wrap">
+    <div class="contact-card glass-2">
       <h2 id="contact-title" class="dot-title contact-title"><span>Let's explore</span> <span>what's next.</span></h2>
       <p class="contact-lead">Open to opportunities in finance, data and AI, research collaborations, and meaningful conversations.</p>
       <div class="ctas">
