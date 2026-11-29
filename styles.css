@@ -360,10 +360,6 @@ h2 em,.h2 em{font-style:italic;color:#CFEAFF}
 .skills dd{margin-top:4px;font-size:14.5px;color:var(--text-2)}
 @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 
-/* 4e2. showcase video */
-.showcase{padding:clamp(8px,1.2vw,16px)}
-.showcase-video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:var(--r-md);background:var(--midnight)}
-
 /* 4f. contact */
 .contact{padding-bottom:var(--s-5)}
 .contact-card{overflow:hidden;padding:clamp(32px,6vw,84px) clamp(22px,6vw,84px)}
