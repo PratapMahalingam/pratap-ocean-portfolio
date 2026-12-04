@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SIZES = json.loads((ROOT / "tools" / "figure_sizes.json").read_text())
 LIVE = "https://pratap-portfolio-studio-4o3c.vercel.app/work/"
 GH = "https://github.com/PratapMahalingam/"
-RESUME = "../assets/docs/Pratap_Mahalingam_Resume.pdf"
+RESUME = "../assets/docs/Pratap_Mahalingam_Professional_CV.pdf"
 
 P = [
  dict(slug="fintech-fraud-monitor", num="01", title="Fintech Fraud Monitor", cat="AI/ML · Finance", kind="finance",
@@ -169,15 +169,15 @@ P = [
   figs=[], note=None, repo=None, demo="https://youtu.be/nUHpNds2YQ0"),
  dict(slug="economics-of-cybercrime", num="12", title="Economics of Cybercrime", cat="Finance · Analytics", kind="finance",
   pitch="What drives the financial cost of data breaches.",
-  head=("22,000+", "published breach records validated"),
+  head=("≈20×", "how far headline averages can overstate typical breach costs"),
   problem="Cybercrime creates financial exposure for organisations, and the drivers of breach cost are not clear from headline figures.",
   contribution="Sole author of the dissertation.",
-  stack=["Regression", "Forecasting", "Cost-driver analysis"],
-  steps=["Validated 22,000+ published breach records through cleaning and consistency checks.",
-         "Applied regression, forecasting and cost-driver analysis.",
-         "Compared financial risk factors."],
-  stats=[("22,000+", "breach records validated")],
-  outcome="Explained the financial exposure behind data breaches from 22,000+ validated published breach records, by cleaning and checking the data and applying regression, forecasting and cost-driver analysis.",
+  stack=["Case study", "Gordon-Loeb model", "Scenario analysis"],
+  steps=["Analysed global data-breach costs from 2019 to 2025, drawing on three published sources: IBM, Verizon and FBI IC3.",
+         "Applied the Gordon-Loeb model of security investment.",
+         "Built three scenarios for US reported losses to 2030."],
+  stats=[("2019–2025", "period analysed"), ("3", "published sources"), ("$29–107B", "US reported losses by 2030, three scenarios")],
+  outcome="Found that healthcare was the costliest sector for twelve years running; that the 2025 global average cost fell while the US reached a record $10.22 million; and that headline averages can overstate typical costs about twentyfold. Three scenarios put US reported losses at $29 to $107 billion by 2030. These are comparative patterns, not causal estimates.",
   figs=[], note="MBA dissertation at Middlesex University Dubai, not a published paper.", repo=None),
  dict(slug="sony-equity-research", num="13", title="Sony Group Equity Research", cat="Finance", kind="finance",
   pitch="An academic investment case on Sony Group.",
@@ -294,14 +294,14 @@ def page(p, nxt):
 
 <header class="site-header">
   <a class="brand" href="../index.html#top" aria-label="Pratap Mahalingam, home"><span class="brand-mark">PM</span></a>
-  <a class="header-resume" href="{RESUME}" download aria-label="CV: download resume (PDF)">CV{DL}</a>
+  <a class="header-resume" href="{RESUME}" download="Pratap_Mahalingam_Professional_CV.pdf" aria-label="Download CV (PDF)">CV{DL}</a>
   <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><i></i><i></i></span></button>
   <nav class="site-nav" id="site-nav" aria-label="Primary">
     <a href="../index.html#work">Work</a>
     <a href="../index.html#research">Research</a>
     <a href="../index.html#about">About</a>
     <a href="../index.html#contact">Contact</a>
-    <a class="nav-resume" href="{RESUME}" download>Resume{DL}</a>
+    <a class="nav-resume" href="{RESUME}" download="Pratap_Mahalingam_Professional_CV.pdf">Download CV{DL}</a>
   </nav>
 </header>
 

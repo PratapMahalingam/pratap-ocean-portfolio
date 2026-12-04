@@ -1,6 +1,21 @@
 {
   "cleanUrls": true,
   "headers": [
-    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/assets/docs/Pratap_Mahalingam_Resume.pdf",
+      "destination": "/assets/docs/Pratap_Mahalingam_Professional_CV.pdf",
+      "permanent": false
+    }
   ]
 }
