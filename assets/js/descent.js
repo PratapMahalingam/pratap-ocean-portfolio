@@ -58,7 +58,7 @@ vec3 underwater(vec2 uv){
   float sh = fbm(uv*vec2(5.0, 13.0) + vec2(uTime*0.12, uTime*0.07));
   col += vec3(0.65, 0.92, 0.88) * pow(sh, 4.0) * smoothstep(0.55, 1.0, uv.y) * (1.0 - smoothstep(0.0, 0.22, d)) * 0.7;
   // dawn on the ascent
-  col = mix(col, col*vec3(1.22, 1.06, 0.92) + vec3(0.05, 0.035, 0.0)*(uv.y + 1.0), uWarm*0.55);
+  col = mix(col, col*vec3(1.22, 1.06, 0.92) + vec3(0.05, 0.035, 0.0)*(uv.y + 1.0), uWarm*0.4);
   col *= 1.0 - 0.30*dot(uv*0.55, uv*0.55);
   return col;
 }

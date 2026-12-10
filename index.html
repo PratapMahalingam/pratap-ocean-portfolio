@@ -26,11 +26,11 @@
 </head>
 <body class="on-sky">
 <a class="skip" href="#main">Skip to content</a>
-<a class="skip" href="recruiter.html">Skip to the recruiter view</a>
 <div class="water at-surface" aria-hidden="true"></div>
 <canvas id="descent" aria-hidden="true"></canvas>
 
 <header class="site-header">
+  <a class="skip" href="recruiter.html">Skip to the recruiter view</a>
   <a class="brand" href="#surface" aria-label="Pratap Mahalingam, back to top">Pratap <span>Mahalingam</span></a>
   <nav class="nav" id="nav" aria-label="Primary">
     <a href="#descent-zone">Journey</a>
@@ -38,6 +38,7 @@
     <a href="#deep">Research</a>
     <a href="#observatory">Evidence</a>
     <a href="#horizon">Contact</a>
+    <a class="sm-only" href="recruiter.html">Recruiter view</a>
   </nav>
   <a class="hbtn hide-sm" href="recruiter.html">Recruiter view</a>
   <a class="hbtn solid" href="assets/docs/Pratap_Mahalingam_Professional_CV.pdf" download="Pratap_Mahalingam_Professional_CV.pdf">Download CV<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v8m0 0-3.5-3.5M8 11l3.5-3.5M3 13.5h10"/></svg></a>
@@ -140,8 +141,8 @@
         <div><dt>Approach</dt><dd>A gradient-boosting model scores every card transaction as it arrives (median 0.38 ms) and still gives analysts plain reason codes.</dd></div>
         <div><dt>Finding</dt><dd>Caught 86.3% of fraud, and 95.8% of its alerts were genuine. Tested on simulated data, not real bank data.</dd></div>
         <div><dt>Useful for</dt><dd>Payments risk and fraud operations teams weighing alert volume against missed fraud.</dd></div>
-        <div class="links"><a href="work/fintech-fraud-monitor.html">Case study</a><a href="https://github.com/PratapMahalingam/fintech-fraud-monitor">Code</a></div>
       </dl>
+      <div class="links"><a href="work/fintech-fraud-monitor.html">Case study</a><a href="https://github.com/PratapMahalingam/fintech-fraud-monitor">Code</a></div>
     </article>
     <article class="row">
       <div><h3>FlightGuard AI</h3><p class="tag">Independent project · dashboards and API</p>
@@ -151,8 +152,8 @@
         <div><dt>Approach</dt><dd>Cleaned and analysed the records in Dataiku, built interactive dashboards, and a live REST API other software can query.</dd></div>
         <div><dt>Finding</dt><dd>Tested which indicators predict incidents and reported where they fell short.</dd></div>
         <div><dt>Useful for</dt><dd>Safety and operations reporting, and business-intelligence dashboards.</dd></div>
-        <div class="links"><a href="work/flightguard-ai.html">Case study</a><a href="https://youtu.be/nUHpNds2YQ0">Demo video</a></div>
       </dl>
+      <div class="links"><a href="work/flightguard-ai.html">Case study</a><a href="https://youtu.be/nUHpNds2YQ0">Demo video</a></div>
     </article>
     <article class="row">
       <div><h3>Economics of Cybercrime</h3><p class="tag">MBA dissertation · sole author · case study</p>
@@ -162,8 +163,8 @@
         <div><dt>Approach</dt><dd>Compared global breach costs from 2019 to 2025 across three published sources (IBM, Verizon, FBI IC3) and applied the Gordon-Loeb model of security investment.</dd></div>
         <div><dt>Finding</dt><dd>Healthcare was the costliest sector for twelve years running; the 2025 global average fell while the US reached a record $10.22 million. Three scenarios put US reported losses at $29–107 billion by 2030. Comparative patterns, not causal estimates.</dd></div>
         <div><dt>Useful for</dt><dd>Risk, insurance and security-budget conversations that rely on breach-cost figures.</dd></div>
-        <div class="links"><a href="work/economics-of-cybercrime.html">Case study</a></div>
       </dl>
+      <div class="links"><a href="work/economics-of-cybercrime.html">Case study</a></div>
     </article>
     <article class="row">
       <div><h3>Sony Group equity research</h3><p class="tag">Academic exercise · not investment advice</p>
@@ -173,8 +174,8 @@
         <div><dt>Approach</dt><dd>Analysed financial ratios, benchmarked against the Nikkei 225 and used CAPM, a standard risk-and-return method.</dd></div>
         <div><dt>Finding</dt><dd>Reached a supported academic buy recommendation.</dd></div>
         <div><dt>Useful for</dt><dd>Equity research, valuation and investment-committee preparation.</dd></div>
-        <div class="links"><a href="work/sony-equity-research.html">Case study</a></div>
       </dl>
+      <div class="links"><a href="work/sony-equity-research.html">Case study</a></div>
     </article>
     <article class="row">
       <div><h3>Three-statement financial model</h3><p class="tag">J.P. Morgan virtual experience via Forage · simulation</p>
@@ -194,8 +195,8 @@
         <div><dt>Approach</dt><dd>Designed and built a Python, Tkinter and SQLite application, and presented its design challenges and a roadmap toward telehealth and data-protection compliance.</dd></div>
         <div><dt>Finding</dt><dd>A built application, plus a roadmap toward telehealth and data-protection compliance.</dd></div>
         <div><dt>Useful for</dt><dd>Healthcare operations and health-informatics roles.</dd></div>
-        <div class="links"><a href="https://github.com/PratapMahalingam/Virtual-Therapy-Session-Logger">Code and slides</a></div>
       </dl>
+      <div class="links"><a href="https://github.com/PratapMahalingam/Virtual-Therapy-Session-Logger">Code and slides</a></div>
     </article>
   </div>
 </section>
@@ -266,7 +267,7 @@
     <button type="button" data-filter="applied" aria-pressed="false">Applied</button>
     <button type="button" data-filter="research" aria-pressed="false">Research</button>
   </div>
-  <div class="ledger-wrap" tabindex="0" role="region" aria-labelledby="obs-title">
+  <div class="ledger-wrap" tabindex="0" role="region" aria-label="Evidence table">
   <table class="ledger">
     <caption>Type says what kind of project it is and what data it used.</caption>
     <thead><tr><th scope="col">Project</th><th scope="col">Type</th><th scope="col">Headline result</th><th scope="col">Evidence</th></tr></thead>

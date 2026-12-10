@@ -10,7 +10,7 @@ const anchors = [
   ['surface', 0], ['descent-zone', 0], ['exploration', 200], ['deep', 1000],
   ['observatory', 4000], ['horizon', 4200],
 ].map(([id, m]) => ({ el: document.getElementById(id), m, id })).filter(a => a.el);
-const END_M = 40; // the Horizon ascends almost to the surface
+const END_M = 90; // the Horizon ascends almost to the surface
 
 const readout = document.querySelector('[data-depth-readout]');
 const zoneLabel = document.querySelector('[data-depth-zone]');
@@ -120,7 +120,14 @@ function canRunWebGL() {
   if (navigator.deviceMemory && navigator.deviceMemory < 2) return false;
   try {
     const t = document.createElement('canvas');
-    return !!(t.getContext('webgl2') || t.getContext('webgl'));
+    const gl = t.getContext('webgl2') || t.getContext('webgl');
+    if (!gl) return false;
+    // A software rasteriser (no GPU) would draw the full-screen water on the CPU and stall the page:
+    // keep the CSS water there. ?webgl=1 forces the scene for testing.
+    if (/[?&]webgl=1\b/.test(location.search)) return true;
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer);
   } catch { return false; }
 }
 const canvas = document.getElementById('descent');

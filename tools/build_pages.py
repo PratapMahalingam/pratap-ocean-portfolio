@@ -296,13 +296,14 @@ def page(p, nxt):
     <a href="../index.html#deep">Research</a>
     <a href="../index.html#observatory">Evidence</a>
     <a href="../index.html#horizon">Contact</a>
+    <a class="sm-only" href="../recruiter.html">Recruiter view</a>
   </nav>
   <a class="hbtn hide-sm" href="../recruiter.html">Recruiter view</a>
   <a class="hbtn solid" href="{RESUME}" download="Pratap_Mahalingam_Professional_CV.pdf">Download CV{DL}</a>
   <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><i aria-hidden="true"></i></button>
 </header>
 
-<main class="cs">
+<main class="cs" id="top">
   <section class="cs-hero wrap" aria-labelledby="cs-title">
     <a class="crumb" href="../index.html#observatory">{ARROW_R}All projects and evidence</a>
     <p class="meta-line"><span class="num">{p["num"]}</span><span>{e(p["cat"])}</span><span>Case study</span></p>
