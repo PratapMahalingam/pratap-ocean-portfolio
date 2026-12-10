@@ -105,7 +105,7 @@ vec3 underwater(vec2 uv, vec2 suv){
     vec2 par = (uPtr - 0.5) * 0.012;
     vec2 ca = sa > uPAr.x ? vec2(1.0, uPAr.x / sa) : vec2(sa / uPAr.x, 1.0);
     vec2 a = (suv - 0.5) * ca / 1.06 + 0.5 + par + vec2(0.0, -drop*0.34);          // the reef sinks out of view
-    float rd = texture2D(uRead, vec2(suv.x, suv.y)).r;                               // where the words are
+    float rd = texture2D(uRead, vec2(suv.x, 1.0 - suv.y)).r;                               // where the words are
     vec3 pa = texture2D(uPA, a, drop*2.5 + rd*1.2).rgb;                              // softer (out of focus) under text
     pa = pow(pa, vec3(1.08));
     float lum = dot(pa, vec3(0.3, 0.55, 0.15));
@@ -214,6 +214,15 @@ vec3 underwater(vec2 uv, vec2 suv){
   }
 
   col *= 1.0 - 0.32*dot(uv*0.55, uv*0.55);
+  // reading veil: under text (the soft, blurred mask, never a box) the water is held dark enough for
+  // light text to keep 4.5:1; elsewhere the shallows stay as bright as they are
+  float rv = texture2D(uRead, vec2(suv.x, 1.0 - suv.y)).r;
+  if (rv > 0.001){
+    vec3 lin = pow(max(col, vec3(0.0)), vec3(2.2));
+    float L = dot(lin, vec3(0.2126, 0.7152, 0.0722));
+    float k = min(1.0, 0.062 / max(L, 1e-4));
+    col *= mix(1.0, pow(k, 1.0/2.2), rv);
+  }
   return col;
 }
 

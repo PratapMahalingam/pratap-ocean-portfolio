@@ -468,8 +468,8 @@ export function createMarine(renderer, camera, state, tier) {
   for (let i = 0; i < nK; i++) kelpBase.push({ side: i % 2 ? 1 : -1, f: rnd(0.72, 1.05), z: rnd(-9, -26), h: rnd(5, 10), w: rnd(0.8, 1.4) });
   scene.add(kelp);
 
-  const maskCanvas = document.createElement('canvas'); maskCanvas.width = 96; maskCanvas.height = 60;
-  const maskCx = maskCanvas.getContext('2d'), readMask = new THREE.CanvasTexture(maskCanvas);
+  const maskBuf = new Float32Array(96 * 60), maskTmp = new Float32Array(96 * 60), maskPix = new Uint8Array(96 * 60);
+  const readMask = new THREE.DataTexture(maskPix, 96, 60, THREE.RedFormat); readMask.flipY = false;
   readMask.minFilter = readMask.magFilter = THREE.LinearFilter; readMask.generateMipmaps = false;
   /* reading rectangles, in normalised device coordinates */
   const SEL = 'main h1,main h2,main h3,main p,main dt,main dd,main li,main summary,main .big,main figure,main table,main .btn';
@@ -485,12 +485,22 @@ export function createMarine(renderer, camera, state, tier) {
     }
     rects = Float32Array.from(out);
     // a soft reading mask for the background: text areas, blurred, so the photograph quietens under the words
-    const mx = maskCx; mx.clearRect(0, 0, 96, 60); mx.filter = 'blur(3px)'; mx.fillStyle = '#fff';
+    const MW = 96, MH = 60, m = maskBuf; m.fill(0);
     for (let r = 0; r < out.length; r += 4) {
-      const x0 = (out[r] + 1) / 2 * 96, x1 = (out[r + 1] + 1) / 2 * 96, y0 = (1 - out[r + 3]) / 2 * 60, y1 = (1 - out[r + 2]) / 2 * 60;
-      mx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      const x0 = Math.max(0, Math.floor((out[r] + 1) / 2 * MW)), x1 = Math.min(MW, Math.ceil((out[r + 1] + 1) / 2 * MW));
+      const y0 = Math.max(0, Math.floor((1 - out[r + 3]) / 2 * MH)), y1 = Math.min(MH, Math.ceil((1 - out[r + 2]) / 2 * MH));
+      for (let y = y0; y < y1; y++) m.fill(1, y * MW + x0, y * MW + x1);
     }
-    mx.filter = 'none'; readMask.needsUpdate = true;
+    // three box-blur passes each way (close to a gaussian): the veil has no edges to see
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < MH; y++) { let acc = 0; const row = y * MW;
+        for (let x = -3; x < MW; x++) { if (x + 3 < MW) acc += m[row + x + 3]; if (x - 4 >= 0) acc -= m[row + x - 4]; if (x >= 0) maskTmp[row + x] = acc / 7; } }
+      for (let x = 0; x < MW; x++) { let acc = 0;
+        for (let y = -3; y < MH; y++) { if (y + 3 < MH) acc += maskTmp[(y + 3) * MW + x]; if (y - 4 >= 0) acc -= maskTmp[(y - 4) * MW + x]; if (y >= 0) m[y * MW + x] = acc / 7; } }
+    }
+    // full veil on the text itself, easing out around it
+    for (let i = 0; i < MW * MH; i++) maskPix[i] = Math.min(255, m[i] * 2.0 * 255);
+    readMask.needsUpdate = true;
     cor = corridors(rects, innerWidth / innerHeight);
   }
 
