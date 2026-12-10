@@ -1,17 +1,18 @@
-// Marine life for the descent. Everything here is procedural (no downloaded models or textures):
-// geometry is built in code and animated in vertex shaders, so it costs a few draw calls and no network.
+// Marine life for the descent.
 //
-//   blue school    the signature: a flock (boids) of blue fish that follows the visitor from the shallows
-//                  to the deep, turns luminous in the dark, swirls around the cursor and scatters from a tap
-//   silver school  a second, farther flock in the Exploration
+//   blue tangs     the signature school (boids) in the sunlit water and again at the Horizon
+//   lanternfish    a luminous school in the Deep, lit by rows of photophores
+//   barramundi     a silver school in the Exploration (CC0 glTF model, high tier only; see assets/models/LICENSES.md)
 //   manta, turtle  occasional slow crossings in the Exploration
 //   jellyfish      translucent, pulsing, in the Deep
-//   whale          a rare distant silhouette in the twilight and the Deep
+//   whale          a rare distant silhouette in the twilight water
 //   kelp           swaying fronds at the edges of the shallows
 //
-// Creatures keep out of the reading: every few frames the visible text, charts and buttons are measured and
-// fish are steered out of those rectangles; any fish still behind content is faded.
+// Fish, manta and turtle use physically based materials (creatures.js) with per-channel water absorption.
+// Schools never get pushed fish by fish out of the reading: each school heads for the most open stretch of water,
+// and any fish that drifts behind text is faded.
 import * as THREE from '../vendor/three/three.module.min.js';
+import { SHARED, TANG, LANTERN, fishGeometry, paintFish, fishMaterial, mantaGeometry, mantaMaterial, turtleGeometry, turtleMaterial, loadBarramundi } from './creatures.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -36,10 +37,7 @@ function waterColour(d, warm, out) {
   return out.setRGB(r * m, g * m, b * m);
 }
 
-/* ---------------------------------------------------------------- geometry */
-
-// A body of revolution along +x with an elliptical cross-section. profile(t) gives the half-height at
-// t (0 = tail end, 1 = snout); width = height * flat. Returns arrays to merge with fins.
+/* ---------------------------------------------------------------- whale geometry (distant silhouette) */
 function body(x0, x1, rings, seg, profile, flat) {
   const P = [], X = [], F = [], I = [];
   for (let i = 0; i <= rings; i++) {
@@ -60,14 +58,6 @@ function addTris(g, pts, fin = 1) {   // flat triangles: [[x,y,z],...] in threes
   pts.forEach(p => { g.P.push(p[0], p[1], p[2]); g.X.push(p[0]); g.F.push(fin); });
   for (let k = 0; k < pts.length; k++) g.I.push(base + k);
 }
-function finStrip(g, xa, xb, yOf, hOf, n, sign) {   // a fin rising from the body outline
-  for (let k = 0; k < n; k++) {
-    const u0 = k / n, u1 = (k + 1) / n;
-    const xa0 = xa + (xb - xa) * u0, xa1 = xa + (xb - xa) * u1;
-    const y0 = yOf(xa0), y1 = yOf(xa1), h0 = hOf(u0) * sign, h1 = hOf(u1) * sign;
-    addTris(g, [[xa0, y0, 0], [xa1, y1, 0], [xa1, y1 + h1, 0], [xa0, y0, 0], [xa1, y1 + h1, 0], [xa0, y0 + h0, 0]]);
-  }
-}
 function toGeometry(g, extra) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(g.P, 3));
@@ -78,22 +68,6 @@ function toGeometry(g, extra) {
   geo.computeVertexNormals();
   return geo;
 }
-
-// a deep-bodied reef fish, about 1.6 units long, snout at +x
-function fishGeometry() {
-  const prof = t => 0.03 + 0.29 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.85)), 0.85);
-  const g = body(-0.62, 0.66, 18, 12, prof, 0.36);
-  const top = x => prof((x + 0.62) / 1.28) * 0.97;
-  // forked tail
-  addTris(g, [[-0.60, 0.04, 0], [-1.00, 0.30, 0], [-0.86, 0.0, 0], [-0.60, -0.04, 0], [-0.86, 0.0, 0], [-1.00, -0.30, 0],
-              [-0.60, 0.04, 0], [-0.86, 0.0, 0], [-0.60, -0.04, 0]]);
-  finStrip(g, 0.30, -0.50, top, u => 0.11 * Math.sin(Math.PI * Math.pow(u, 0.7)) + 0.015, 8, 1);     // dorsal
-  finStrip(g, -0.05, -0.50, x => -top(x), u => 0.08 * Math.sin(Math.PI * u) + 0.01, 6, -1);          // anal
-  // pectoral fins, angled back from behind the gill on each side
-  for (const s of [1, -1]) addTris(g, [[0.30, -0.02, 0.09 * s], [0.08, -0.10, 0.17 * s], [0.12, 0.04, 0.15 * s]]);
-  return toGeometry(g);
-}
-
 // a humpback-like whale, about 16 units long, flukes horizontal
 function whaleGeometry() {
   const prof = t => 0.12 + 0.95 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 1.1);
@@ -105,192 +79,10 @@ function whaleGeometry() {
   return toGeometry(g);
 }
 
-// a manta seen from above: a swept wing grid in the x-z plane, nose at +x
-function mantaGeometry() {
-  const P = [], X = [], F = [], S = [], I = [];
-  const NS = 28, NC = 8;
-  for (let i = 0; i <= NS; i++) {
-    const u = i / NS * 2 - 1, s = Math.abs(u);
-    const lead = 0.55 - 0.55 * Math.pow(s, 1.25) + 0.16 * Math.exp(-Math.pow((s - 0.11) / 0.05, 2));
-    const chord = 1.05 * (1 - Math.pow(s, 1.7)) + 0.05;
-    for (let j = 0; j <= NC; j++) {
-      const v = j / NC, x = lead - chord * v;
-      P.push(x, 0.12 * Math.pow(1 - s, 2.2) * Math.sin(Math.PI * v), u * 2.0);
-      X.push(x); F.push(0); S.push(s);
-    }
-  }
-  for (let i = 0; i < NS; i++) for (let j = 0; j < NC; j++) {
-    const a = i * (NC + 1) + j, b = a + 1, c = a + NC + 1, e = c + 1;
-    I.push(a, b, c, b, e, c);
-  }
-  const base = P.length / 3;   // the thin tail
-  P.push(-0.45, 0.02, 0.04, -0.45, 0.02, -0.04, -1.6, 0.0, 0.0); X.push(-0.45, -0.45, -1.6); F.push(1, 1, 1); S.push(0, 0, 0);
-  I.push(base, base + 1, base + 2);
-  return toGeometry({ P, X, F, I }, { aSpan: S });
-}
-
-// a sea turtle from ellipsoids: shell, head and four flippers (aPart says which, for the flipper stroke)
-function turtleGeometry() {
-  const parts = [
-    // [part, scale xyz, offset xyz, rotY]
-    [0, [0.95, 0.30, 0.72], [0, 0.02, 0], 0], [0, [0.92, 0.14, 0.68], [0, -0.06, 0], 0],
-    [1, [0.30, 0.17, 0.19], [1.05, 0.0, 0], 0],
-    [2, [0.62, 0.035, 0.19], [0.55, -0.04, 0.95], -0.75], [3, [0.62, 0.035, 0.19], [0.55, -0.04, -0.95], 0.75],
-    [4, [0.28, 0.03, 0.13], [-0.75, -0.05, 0.48], 0.6], [5, [0.28, 0.03, 0.13], [-0.75, -0.05, -0.48], -0.6],
-  ];
-  const P = [], X = [], F = [], R = [], I = [];
-  const m = new THREE.Matrix4(), v = new THREE.Vector3();
-  for (const [part, sc, off, ry] of parts) {
-    const sph = new THREE.SphereGeometry(1, 14, 9);
-    m.makeRotationY(ry).premultiply(new THREE.Matrix4().makeTranslation(off[0], off[1], off[2]));
-    m.multiply(new THREE.Matrix4().makeScale(sc[0], sc[1], sc[2]));
-    const pa = sph.attributes.position, base = P.length / 3;
-    for (let k = 0; k < pa.count; k++) {
-      v.fromBufferAttribute(pa, k).applyMatrix4(m);
-      P.push(v.x, v.y, v.z); X.push(v.x); F.push(part === 0 ? 0 : 1); R.push(part);
-    }
-    for (const k of sph.index.array) I.push(base + k);
-  }
-  return toGeometry({ P, X, F, I }, { aPart: R });
-}
-
-/* ---------------------------------------------------------------- shaders */
-
+/* ---------------------------------------------------------------- shaders for the jellyfish, whale and kelp */
 const FOG = /* glsl */`
 uniform vec3 uWater; uniform float uFog, uVis;
-vec3 fogged(vec3 c, vec3 wp){ return mix(c, uWater, 1.0 - exp(-length(wp - cameraPosition) * uFog)); }`;
-
-const FISH_V = /* glsl */`
-attribute float aX, aFin;
-attribute vec3 aState;        // swim phase, behind-content dim, sonar light
-uniform float uAmp;
-varying vec3 vN, vL, vW; varying float vFin, vDim, vLit;
-void main(){
-  vec3 p = position;
-  float tail = clamp((0.66 - aX) / 1.66, 0.0, 1.0);
-  p.z += sin(aState.x - aX * 4.2) * (0.015 + 0.17 * tail * tail) * uAmp;
-  vec4 wp = modelMatrix * instanceMatrix * vec4(p, 1.0);
-  vW = wp.xyz; vL = position; vFin = aFin; vDim = aState.y; vLit = aState.z;
-  vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}`;
-const FISH_F = /* glsl */`
-precision highp float;
-${FOG}
-uniform vec3 uBack, uBody, uBelly, uFinC, uLight, uGlowC;
-uniform float uGlow, uShallow, uTime, uEyeX;
-varying vec3 vN, vL, vW; varying float vFin, vDim, vLit;
-void main(){
-  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-  vec3 V = normalize(cameraPosition - vW);
-  float yN = clamp(vL.y / 0.32 * 0.5 + 0.5, 0.0, 1.0);
-  vec3 base = mix(uBelly, uBody, smoothstep(0.18, 0.55, yN));
-  base = mix(base, uBack, smoothstep(0.68, 0.98, yN));
-  // a dark sweep along the upper flank and a finer lateral line
-  float sweep = smoothstep(0.035, 0.0, abs(vL.y - (0.10 + 0.10 * sin((vL.x + 0.25) * 2.6)))) * smoothstep(-0.55, -0.1, vL.x) * smoothstep(0.55, 0.2, vL.x);
-  base = mix(base, uBack * 0.3, sweep * 0.4 * (1.0 - vFin));
-  // fins darker and slightly translucent-looking; only the tail tips carry the gold
-  vec3 finC = mix(uBack * 0.75, uFinC, smoothstep(-0.70, -0.95, vL.x) * 0.75);
-  base = mix(base, finC, vFin);
-  float eye = smoothstep(0.034, 0.024, length(vL.xy - vec2(uEyeX, 0.05)));
-  base = mix(base, vec3(0.02, 0.03, 0.04), eye * (1.0 - vFin));
-  float diff = 0.42 + 0.58 * max(dot(n, normalize(vec3(0.25, 1.0, 0.35))), 0.0);
-  float rim = pow(1.0 - abs(dot(n, V)), 3.0);
-  vec3 H = normalize(normalize(vec3(0.25, 1.0, 0.35)) + V);
-  float spec = pow(max(dot(n, H), 0.0), 40.0) * (1.0 - vFin) * 0.5;
-  // dappled sunlight on the flanks in the shallows
-  float dap = pow(max(0.0, sin(vW.x * 4.1 + uTime * 1.3) * sin(vW.y * 3.6 - uTime * 1.05 + vW.z)), 3.0);
-  vec3 col = base * uLight * (diff + dap * uShallow * 0.6) + uLight * (spec + rim * 0.22);
-  // the deep: the school turns luminous, light along the edges and the lateral line
-  float line = smoothstep(0.02, 0.0, abs(vL.y - 0.02 - 0.05 * sin(vL.x * 3.0))) * step(-0.55, vL.x) * (1.0 - vFin);
-  col += uGlowC * (0.16 + rim * 1.6 + line * 1.1 + vFin * 0.25) * uGlow;
-  col += vec3(0.45, 1.0, 0.92) * vLit * 0.9;
-  col = fogged(col, vW);
-  gl_FragColor = vec4(col, uVis * (1.0 - vDim * 0.62));
-}`;
-
-const MANTA_V = /* glsl */`
-attribute float aX, aFin, aSpan;
-uniform float uTime, uFlap;
-varying vec3 vN, vW, vL; varying float vSpan;
-void main(){
-  vec3 p = position;
-  float s = aSpan;
-  // the wing stroke travels out along the span and back along the chord
-  p.y += sin(uTime * 0.9 - s * 2.3 + aX * 0.8) * 0.55 * pow(s, 1.5) * uFlap;
-  p.y += sin(uTime * 1.6 - aX * 3.0) * 0.06 * aFin;
-  vec4 wp = modelMatrix * vec4(p, 1.0);
-  vW = wp.xyz; vL = position; vSpan = s;
-  vN = normalize(normalMatrix * normal);
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}`;
-const MANTA_F = /* glsl */`
-precision highp float;
-${FOG}
-uniform vec3 uLight;
-varying vec3 vN, vW, vL; varying float vSpan;
-void main(){
-  vec3 n = normalize(vN);
-  vec3 nn = gl_FrontFacing ? n : -n;
-  // dark above with pale shoulder patches; white below
-  float pale = smoothstep(0.35, 0.0, length(vec2(vL.x - 0.05, abs(vL.z) - 0.55) * vec2(1.8, 1.0)));
-  vec3 back = mix(vec3(0.05, 0.07, 0.09), vec3(0.30, 0.34, 0.36), pale * 0.55);
-  // white belly with a dark margin along the wingtips and trailing edge, and a dark mouth bar
-  vec3 belly = mix(vec3(0.86, 0.89, 0.88), vec3(0.16, 0.19, 0.22), smoothstep(0.62, 0.95, vSpan));
-  belly = mix(belly, vec3(0.16, 0.19, 0.22), smoothstep(-0.25, -0.5, vL.x - 0.4 * vSpan) * 0.7);
-  belly = mix(belly, vec3(0.10, 0.12, 0.14), smoothstep(0.06, 0.0, abs(vL.x - 0.52)) * step(abs(vL.z), 0.25));
-  vec3 base = gl_FrontFacing ? back : belly;
-  float diff = 0.45 + 0.55 * max(dot(nn, vec3(0.0, 1.0, 0.0)), 0.0);
-  vec3 col = fogged(base * uLight * diff, vW);
-  gl_FragColor = vec4(col, uVis);
-}`;
-
-const TURTLE_V = /* glsl */`
-attribute float aX, aFin, aPart;
-uniform float uTime;
-varying vec3 vN, vW, vL; varying float vPart;
-void main(){
-  vec3 p = position;
-  // front flippers row like wings; rear flippers steer gently
-  if (aPart > 1.5){
-    float front = aPart < 3.5 ? 1.0 : 0.0;
-    float side = mod(aPart, 2.0) < 0.5 ? 1.0 : -1.0;
-    vec3 pivot = front > 0.5 ? vec3(0.55, -0.04, 0.32 * side) : vec3(-0.6, -0.05, 0.25 * side);
-    float a = front > 0.5 ? sin(uTime * 1.1) * 0.55 : sin(uTime * 1.1 + 1.5) * 0.2;
-    vec3 q = p - pivot;
-    float c = cos(a), s = sin(a);
-    q.yz = vec2(c * q.y - s * q.z * side, s * q.y * side + c * q.z);
-    p = pivot + q;
-  }
-  vec4 wp = modelMatrix * vec4(p, 1.0);
-  vW = wp.xyz; vL = position; vPart = aPart;
-  vN = normalize(normalMatrix * normal);
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}`;
-const TURTLE_F = /* glsl */`
-precision highp float;
-${FOG}
-uniform vec3 uLight;
-varying vec3 vN, vW, vL; varying float vPart;
-vec2 h2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
-float cells(vec2 p){ vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ vec2 g = vec2(x, y); vec2 o = h2(i + g);
-    float d = length(g + o - f); if (d < d1){ d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
-  return d2 - d1; }
-void main(){
-  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-  vec3 skin = vec3(0.34, 0.33, 0.24);
-  vec3 base = skin;
-  if (vPart < 0.5){
-    float seam = smoothstep(0.06, 0.0, cells(vL.xz * 2.4));
-    vec3 shell = mix(vec3(0.24, 0.20, 0.13), vec3(0.36, 0.31, 0.19), cells(vL.xz * 2.4 + 3.0));
-    base = vL.y > -0.02 ? mix(shell, vec3(0.08, 0.06, 0.04), seam * 0.8) : vec3(0.70, 0.64, 0.46);
-  } else {
-    base = mix(skin, vec3(0.12, 0.11, 0.08), smoothstep(0.08, 0.0, cells(vL.xz * 9.0)) * 0.6);
-  }
-  float diff = 0.40 + 0.60 * max(dot(n, normalize(vec3(0.2, 1.0, 0.3))), 0.0);
-  gl_FragColor = vec4(fogged(base * uLight * diff, vW), uVis);
-}`;
+vec3 fogged(vec3 c, vec3 wp){ vec3 tr = exp(-length(wp - cameraPosition) * uFog * vec3(2.3, 1.0, 0.78)); return c * tr + uWater * (1.0 - tr); }`;
 
 const WHALE_V = /* glsl */`
 attribute float aX, aFin;
@@ -392,107 +184,147 @@ void main(){
   gl_FragColor = vec4(fogged(c, vW), uVis * smoothstep(1.0, 0.85, vY));
 }`;
 
+/* ---------------------------------------------------------------- open water for the schools */
+
+// The view is divided into cells; a cell is taken if reading text covers it. Schools head for the most open
+// stretch of water and wander between open areas, so they choreograph around the content instead of being
+// pushed out of it fish by fish (which made them stack into columns).
+const GX = 14, GY = 9;
+function openScores(rects) {
+  const occ = new Uint8Array(GX * GY), sc = new Float32Array(GX * GY);
+  const cw = 2 / GX, ch = 2 / GY;
+  for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+    const x0 = -1 + i * cw, x1 = x0 + cw, y0 = -1 + j * ch, y1 = y0 + ch;
+    let o = y1 > 0.86 || y0 < -0.94 ? 1 : 0;                       // the header band and the very bottom
+    for (let r = 0; r < rects.length && !o; r += 4) if (rects[r] < x1 && rects[r + 1] > x0 && rects[r + 2] < y1 && rects[r + 3] > y0) o = 1;
+    occ[j * GX + i] = o;
+  }
+  for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+    if (occ[j * GX + i]) continue;
+    let s = 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -2; di <= 2; di++) {
+      const a = i + di, b = j + dj;
+      if (a < 0 || b < 0 || a >= GX || b >= GY) continue;
+      if (!occ[b * GX + a]) s += dj === 0 && di === 0 ? 2 : 1;
+    }
+    sc[j * GX + i] = s;
+  }
+  return sc;
+}
+const cellNDC = k => [-1 + ((k % GX) + 0.5) * 2 / GX, -1 + (Math.floor(k / GX) + 0.5) * 2 / GY];
+
 /* ---------------------------------------------------------------- the flock */
 
 class School {
-  constructor(n, opts) {
-    this.max = n; this.n = n; this.o = opts;
+  constructor(mesh, n, o) {
+    this.mesh = mesh; this.max = n; this.n = n; this.o = o;
     this.pos = new Float32Array(n * 3); this.vel = new Float32Array(n * 3); this.dir = new Float32Array(n * 3);
-    this.size = new Float32Array(n); this.phase = new Float32Array(n); this.dim = new Float32Array(n);
+    this.size = new Float32Array(n); this.cf = new Float32Array(n); this.phase = new Float32Array(n);
+    this.dim = new Float32Array(n); this.bend = new Float32Array(n); this.bank = new Float32Array(n);
+    const col = new THREE.Color();
     for (let i = 0; i < n; i++) {
-      const z = rnd(opts.z0, opts.z1);
-      this.pos.set([rnd(-3, 3), rnd(-1.5, 1.5), z], i * 3);
-      const a = rnd(0, Math.PI * 2); this.vel.set([Math.cos(a), rnd(-0.2, 0.2), Math.sin(a) * 0.2], i * 3);
-      this.dir.set([1, 0, 0], i * 3);
-      this.size[i] = opts.size * rnd(0.82, 1.18); this.phase[i] = rnd(0, 6.28);
+      this.pos.set([rnd(-3, 3), rnd(-1, 1), rnd(o.z0, o.z1)], i * 3);
+      this.vel.set([o.speed, 0, 0], i * 3); this.dir.set([1, 0, 0], i * 3);
+      this.size[i] = o.size * rnd(0.8, 1.2); this.cf[i] = rnd(0.82, 1.18); this.phase[i] = rnd(0, 6.28);
+      // no two fish quite alike: a small shift in brightness and hue
+      col.setHSL(0, 0, 1); col.offsetHSL(rnd(-0.02, 0.02), 0, rnd(-0.08, 0.06)); mesh.setColorAt(i, col);
     }
-    const geo = fishGeometry();
-    this.state = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.state.setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('aState', this.state);
-    this.mat = new THREE.ShaderMaterial({ vertexShader: FISH_V, fragmentShader: FISH_F, uniforms: opts.uniforms,
-      side: THREE.DoubleSide, transparent: true });
-    this.mesh = new THREE.InstancedMesh(geo, this.mat, n);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.frustumCulled = false;
-    this.goal = [0, 0, (opts.z0 + opts.z1) / 2];
-    this.dash = 0;
+    this.state = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.state.setUsage(THREE.DynamicDrawUsage);
+    mesh.geometry.setAttribute('aState', this.state);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    this.goal = [0, 0, (o.z0 + o.z1) / 2]; this.target = [0, 0]; this.cell = -1; this.hold = 0; this.dash = 0;
   }
   setCount(n) { this.n = Math.min(this.max, n); this.mesh.count = this.n; }
-  // world half-extents of the view at distance D
+  // choose where in the open water to go: stay while it is open, move on now and then, cross on a zone change
+  pickGoal(dt, scores, cross) {
+    this.hold -= dt;
+    let best = 0; for (let k = 0; k < scores.length; k++) best = Math.max(best, scores[k]);
+    const cur = this.cell >= 0 ? scores[this.cell] : 0;
+    if (best === 0) { this.target = [Math.sign(this.target[0] || 1) * 0.82, 0.1]; this.cell = -1; return; }
+    if (cross || this.hold <= 0 || cur < best * 0.55) {
+      const cand = [];
+      for (let k = 0; k < scores.length; k++) if (scores[k] >= best * 0.75) cand.push(k);
+      let pick = cand[Math.floor(Math.random() * cand.length)];
+      if (cross || this.hold <= 0) {                             // prefer somewhere well away: the school crosses the view
+        let far = -1; for (const k of cand) { const [x, y] = cellNDC(k); const d = Math.hypot(x - this.target[0], y - this.target[1]); if (d > far) { far = d; pick = k; } }
+      }
+      this.cell = pick; this.target = cellNDC(pick); this.hold = rnd(9, 16);
+    }
+  }
   step(dt, ctx) {
     const { pos, vel, dir, n, o } = this;
-    const R2 = o.neigh * o.neigh, S2 = o.sep * o.sep;
-    const maxV = o.speed * (1 + this.dash * 1.2), minV = o.speed * 0.45;
-    const ar = ctx.aspect;
+    const ar = ctx.aspect, tight = ar < 1 ? 0.7 : 1;   // a phone's narrow view: a tighter school that stays inside it
+    const R2 = (o.neigh * tight) ** 2, S2 = (o.sep * tight) ** 2;
+    // ease the goal toward the chosen open water
+    const zc = this.goal[2], hh0 = -zc * TAN, hw0 = hh0 * ar;
+    const gx = this.target[0] * hw0 * (ar < 1 ? 0.55 : 0.92), gy = this.target[1] * hh0 * 0.9, k = Math.min(1, dt * (0.35 + this.dash));
+    this.goal[0] += (gx - this.goal[0]) * k; this.goal[1] += (gy - this.goal[1]) * k;
     for (let i = 0; i < n; i++) {
       const ix = i * 3, px = pos[ix], py = pos[ix + 1], pz = pos[ix + 2];
-      let cx = 0, cy = 0, cz = 0, ax = 0, ay = 0, az = 0, sx = 0, sy = 0, sz = 0, k = 0;
+      let cx = 0, cy = 0, cz = 0, ax = 0, ay = 0, az = 0, sx = 0, sy = 0, sz = 0, c = 0;
       for (let j = 0; j < n; j++) {
         if (j === i) continue;
-        const jx = j * 3, dx = pos[jx] - px, dy = pos[jx + 1] - py, dz = pos[jx + 2] - pz;
+        const jx = j * 3, dx = pos[jx] - px, dy = (pos[jx + 1] - py) * 1.8, dz = pos[jx + 2] - pz;   // vertical spacing counts for more: schools form layers
         const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 < R2) {
-          k++; cx += dx; cy += dy; cz += dz; ax += vel[jx]; ay += vel[jx + 1]; az += vel[jx + 2];
-          if (d2 < S2) { const w = 1 / (d2 + 0.01); sx -= dx * w; sy -= dy * w; sz -= dz * w; }
+          c++; cx += dx; cy += dy / 1.8; cz += dz; ax += vel[jx]; ay += vel[jx + 1]; az += vel[jx + 2];
+          if (d2 < S2) { const w = 1 / (d2 + 0.02); sx -= dx * w; sy -= dy * w * 1.6; sz -= dz * w; }
         }
       }
       let fx = 0, fy = 0, fz = 0;
-      if (k) {
-        fx += cx / k * o.coh + (ax / k - vel[ix]) * o.ali + sx * o.sepW;
-        fy += cy / k * o.coh + (ay / k - vel[ix + 1]) * o.ali + sy * o.sepW;
-        fz += cz / k * o.coh + (az / k - vel[ix + 2]) * o.ali + sz * o.sepW;
+      if (c) {
+        fx = cx / c * o.coh + (ax / c - vel[ix]) * o.ali + sx * o.sepW;
+        fy = cy / c * o.coh * 0.6 + (ay / c - vel[ix + 1]) * o.ali + sy * o.sepW;
+        fz = cz / c * o.coh + (az / c - vel[ix + 2]) * o.ali + sz * o.sepW;
       }
-      // seek the wandering goal
-      fx += (this.goal[0] - px) * o.seek; fy += (this.goal[1] - py) * o.seek; fz += (this.goal[2] - pz) * o.seek * 0.5;
-      // stay inside the view at this depth
+      const sk = o.seek * (1 + this.dash * 1.5);
+      fx += (this.goal[0] - px) * sk; fy += (this.goal[1] - py) * sk * 0.8; fz += (this.goal[2] - pz) * sk * 0.6;
       const D = -pz, hh = D * TAN, hw = hh * ar;
-      if (px > hw * 0.92) fx -= (px - hw * 0.92) * 3; if (px < -hw * 0.92) fx -= (px + hw * 0.92) * 3;
-      if (py > hh * 0.85) fy -= (py - hh * 0.85) * 3; if (py < -hh * 0.85) fy -= (py + hh * 0.85) * 3;
+      if (px > hw * 1.05) fx -= (px - hw * 1.05) * 2; if (px < -hw * 1.05) fx -= (px + hw * 1.05) * 2;
+      if (py > hh * 0.8) fy -= (py - hh * 0.8) * 2; if (py < -hh * 0.9) fy -= (py + hh * 0.9) * 2;
       if (pz > o.z0) fz -= (pz - o.z0) * 2; if (pz < o.z1) fz -= (pz - o.z1) * 2;
-      // screen position, for the cursor, the sonar and the reading rectangles
       const nx = px / hw, ny = py / hh;
-      // the cursor: drawn in from a distance, swirling clear of it close by
+      // the cursor: a gentle pull from a distance, a smooth swerve away close up
       if (ctx.pa > 0.05) {
-        const qx = ctx.cx * hw - px, qy = ctx.cy * hh - py, qd = Math.hypot(qx, qy) + 1e-3;
-        const near = o.size * 2.4;
-        if (qd < near) { const w = (1 - qd / near) * 6 * ctx.pa; fx -= qx / qd * w; fy -= qy / qd * w; }
-        else if (qd < hw * 0.7) { const w = 0.9 * ctx.pa; fx += qx / qd * w; fy += qy / qd * w; }
+        const qx = ctx.cx * hw - px, qy = ctx.cy * hh - py, qd = Math.hypot(qx, qy) + 1e-3, near = o.size * 3;
+        if (qd < near) { const w = (1 - qd / near) * 5 * ctx.pa; fx -= qx / qd * w; fy -= qy / qd * w * 0.6; }
+        else if (qd < hw * 0.6) { const w = 0.5 * ctx.pa; fx += qx / qd * w; fy += qy / qd * w * 0.5; }
       }
-      // a sonar ping or a tap: scatter from it, and light up as the ring passes
+      // a tap or sonar ping: a startle away from it, and a flash of light as the ring passes
       let lit = 0;
       if (ctx.pingAge < 4) {
         const qx = (nx - ctx.pingX) * ar, qy = ny - ctx.pingY, qd = Math.hypot(qx, qy);
-        if (ctx.pingAge < 0.6 && qd < 0.8) { const w = (1 - qd / 0.8) * 40; fx += qx / (qd + 1e-3) * w; fy += qy / (qd + 1e-3) * w; }
-        const r = ctx.pingAge * 0.9 * 2;          // ring radius in these units (the shader works in half-screens)
-        lit = Math.exp(-Math.abs(qd - r) * 6) * (1 - ctx.pingAge / 4);
+        if (ctx.pingAge < 0.5 && qd < 0.7) { const w = (1 - qd / 0.7) * 14; fx += qx / (qd + 1e-3) * w; fy += qy / (qd + 1e-3) * w * 0.6; }
+        lit = Math.exp(-Math.abs(qd - ctx.pingAge * 1.8) * 6) * (1 - ctx.pingAge / 4);
       }
-      // keep out of the reading: push toward the nearest edge of any rectangle the fish is behind
+      // fade, do not shove, any fish that drifts behind the reading
       let behind = 0;
       const rs = ctx.rects;
-      for (let r = 0; r < rs.length; r += 4) {
-        const x0 = rs[r], x1 = rs[r + 1], y0 = rs[r + 2], y1 = rs[r + 3];
-        if (nx > x0 && nx < x1 && ny > y0 && ny < y1) {
-          behind = 1;
-          const l = nx - x0, rr = x1 - nx, b = (ny - y0) * ctx.vBias, t = (y1 - ny) * ctx.vBias, m = Math.min(l, rr, b, t);
-          const w = o.avoid * ctx.avoidK;
-          if (m === l) fx -= w * hw; else if (m === rr) fx += w * hw; else if (m === b) fy -= w * hh; else fy += w * hh;
-          break;
-        }
-      }
-      this.dim[i] += (behind * ctx.dimK - this.dim[i]) * Math.min(1, dt * 3);
-      // integrate
+      for (let r = 0; r < rs.length; r += 4) if (nx > rs[r] && nx < rs[r + 1] && ny > rs[r + 2] && ny < rs[r + 3]) { behind = 1; break; }
+      this.dim[i] += (behind * ctx.dimK - this.dim[i]) * Math.min(1, dt * 2.5);
+      // limited steering force: turns are arcs, not snaps
+      const fm = Math.hypot(fx, fy, fz), maxF = o.maxF * (1 + this.dash * 2) + (lit > 0 ? 6 : 0);
+      if (fm > maxF) { fx *= maxF / fm; fy *= maxF / fm; fz *= maxF / fm; }
       let vx = vel[ix] + fx * dt, vy = vel[ix + 1] + fy * dt, vz = vel[ix + 2] + fz * dt;
-      const sp = Math.hypot(vx, vy, vz) + 1e-5, cl = Math.min(maxV, Math.max(minV, sp)) / sp;
-      vx *= cl; vy *= cl * 0.8; vz *= cl;
+      const sp = Math.hypot(vx, vy, vz) + 1e-5;
+      const want = o.speed * this.cf[i] * (1 + this.dash * 0.9), ns = sp + (want - sp) * Math.min(1, dt * 1.2);
+      const sc = Math.min(want * 1.8, Math.max(want * 0.5, ns)) / sp;
+      vx *= sc; vy *= sc; vz *= sc;
+      const vyMax = Math.hypot(vx, vz) * 0.35; vy = Math.max(-vyMax, Math.min(vyMax, vy));   // shallow climbs and dives
       vel[ix] = vx; vel[ix + 1] = vy; vel[ix + 2] = vz;
       pos[ix] = px + vx * dt; pos[ix + 1] = py + vy * dt + ctx.scrollShift * (12 / D); pos[ix + 2] = pz + vz * dt;
-      // smoothed heading, so turns read as swimming rather than snapping
-      const kk = Math.min(1, dt * 5);
-      dir[ix] += (vx / sp - dir[ix]) * kk; dir[ix + 1] += (vy / sp * 0.6 - dir[ix + 1]) * kk; dir[ix + 2] += (vz / sp - dir[ix + 2]) * kk;
-      this.phase[i] += dt * (5 + sp * 5);
-      this.state.array[ix] = this.phase[i]; this.state.array[ix + 1] = this.dim[i]; this.state.array[ix + 2] = lit;
+      // heading turns at a limited rate; the turn bends the body and banks the fish
+      const s2 = Math.hypot(vx, vy, vz) || 1, ox = dir[ix], oz = dir[ix + 2];
+      const kk = Math.min(1, dt * 3.2);
+      dir[ix] += (vx / s2 - dir[ix]) * kk; dir[ix + 1] += (vy / s2 * 0.7 - dir[ix + 1]) * kk; dir[ix + 2] += (vz / s2 - dir[ix + 2]) * kk;
+      const yaw = (ox * dir[ix + 2] - oz * dir[ix]) / Math.max(dt, 1e-3);
+      this.bend[i] += (Math.max(-0.14, Math.min(0.14, -yaw * 0.05)) - this.bend[i]) * Math.min(1, dt * 4);
+      this.bank[i] += (Math.max(-0.45, Math.min(0.45, yaw * 0.12)) - this.bank[i]) * Math.min(1, dt * 3);
+      this.phase[i] += dt * (4.5 + s2 * 4.5);
+      const st = this.state.array; st[i * 4] = this.phase[i]; st[i * 4 + 1] = this.dim[i]; st[i * 4 + 2] = lit; st[i * 4 + 3] = this.bend[i];
     }
-    this.dash = Math.max(0, this.dash - dt * 0.25);
+    this.dash = Math.max(0, this.dash - dt * 0.22);
     this.state.needsUpdate = true;
     this.write();
   }
@@ -502,18 +334,19 @@ class School {
       const ix = i * 3, s = this.size[i];
       let x0 = dir[ix], x1 = dir[ix + 1], x2 = dir[ix + 2];
       const l = Math.hypot(x0, x1, x2) || 1; x0 /= l; x1 /= l; x2 /= l;
-      // z = x × up, y = z × x
-      let z0 = -x2, z1 = 0, z2 = x0; const zl = Math.hypot(z0, z2) || 1; z0 /= zl; z2 /= zl;
-      const y0 = z1 * x2 - z2 * x1, y1 = z2 * x0 - z0 * x2, y2 = z0 * x1 - z1 * x0;
+      let z0 = -x2, z2 = x0; const zl = Math.hypot(z0, z2) || 1; z0 /= zl; z2 /= zl;
+      let y0 = -z2 * x1, y1 = z2 * x0 - z0 * x2, y2 = z0 * x1;
+      const b = this.bank[i], cb = Math.cos(b), sb = Math.sin(b);       // roll into the turn
+      const Y0 = y0 * cb + z0 * sb, Y1 = y1 * cb, Y2 = y2 * cb + z2 * sb;
+      const Z0 = z0 * cb - y0 * sb, Z1 = -y1 * sb, Z2 = z2 * cb - y2 * sb;
       const m = i * 16;
       a[m] = x0 * s; a[m + 1] = x1 * s; a[m + 2] = x2 * s; a[m + 3] = 0;
-      a[m + 4] = y0 * s; a[m + 5] = y1 * s; a[m + 6] = y2 * s; a[m + 7] = 0;
-      a[m + 8] = z0 * s; a[m + 9] = z1 * s; a[m + 10] = z2 * s; a[m + 11] = 0;
+      a[m + 4] = Y0 * s; a[m + 5] = Y1 * s; a[m + 6] = Y2 * s; a[m + 7] = 0;
+      a[m + 8] = Z0 * s; a[m + 9] = Z1 * s; a[m + 10] = Z2 * s; a[m + 11] = 0;
       a[m + 12] = pos[ix]; a[m + 13] = pos[ix + 1]; a[m + 14] = pos[ix + 2]; a[m + 15] = 1;
     }
     this.mesh.instanceMatrix.needsUpdate = true;
   }
-  // how many fish are on screen and their mean on-screen length in CSS pixels (for testing)
   measure(aspect, H) {
     let on = 0, len = 0;
     for (let i = 0; i < this.n; i++) {
@@ -528,34 +361,53 @@ class School {
 
 export function createMarine(renderer, camera, state, tier) {
   const scene = new THREE.Scene();
-  const water = { value: new THREE.Color() }, fog = { value: 0.05 }, light = { value: new THREE.Color(1, 1, 1) };
-  const time = { value: 0 }, shallow = { value: 1 };
+  const water = SHARED.uWater, fog = SHARED.uFog, time = SHARED.uTime;
+  const light = { value: new THREE.Color(1, 1, 1) };
   const small = tier !== 'high';
+  const inspect = (/[?&]inspect=(\w+)/.exec(location.search) || [])[1] || '';
 
-  const fishU = (cols, vis) => ({
-    uWater: water, uFog: fog, uVis: vis, uLight: light, uTime: time, uShallow: shallow, uAmp: { value: 1 },
-    uBack: { value: new THREE.Color(cols[0]) }, uBody: { value: new THREE.Color(cols[1]) }, uBelly: { value: new THREE.Color(cols[2]) },
-    uFinC: { value: new THREE.Color(cols[3]) }, uGlowC: { value: new THREE.Color(cols[4]) }, uGlow: { value: 0 }, uEyeX: { value: 0.47 },
-  });
-  // blue: a cobalt back, a vivid flank, pale belly and a gold-tipped tail; silver: a cooler, farther school
-  const blueVis = { value: 0 }, silverVis = { value: 0 };
-  const blue = new School(small ? 46 : 92, { z0: -7, z1: small ? -12 : -16, size: small ? 0.27 : 0.33, speed: 1.4,
-    neigh: 1.5, sep: 0.62, coh: 0.9, ali: 1.3, sepW: 0.55, seek: 0.34, avoid: 2.2,
-    uniforms: fishU(['#0a2763', '#2a68cf', '#b9cfe0', '#cfae52', '#4fc3ff'], blueVis) });
-  const silver = new School(small ? 22 : 48, { z0: -16, z1: -24, size: small ? 0.24 : 0.28, speed: 1.7,
-    neigh: 1.3, sep: 0.45, coh: 1.0, ali: 1.6, sepW: 0.35, seek: 0.28, avoid: 1.6,
-    uniforms: fishU(['#41505c', '#a9b8c2', '#e8eef0', '#8fa0aa', '#9fe6ff'], silverVis) });
-  silver.mat.uniforms.uEyeX.value = 0.5;
-  scene.add(blue.mesh, silver.mesh);
+  // light: sky above, dark water below, a sun shaft from above; an environment for soft reflections
+  const hemi = new THREE.HemisphereLight(0xcdeef2, 0x06222b, 1.0);
+  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2); sun.position.set(0.35, 1, 0.45);
+  scene.add(hemi, sun);
+  {
+    const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
+    es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec3 vP; void main(){ float y = vP.y; vec3 c = mix(vec3(0.02,0.07,0.09), vec3(0.20,0.50,0.55), smoothstep(-0.6,0.2,y)); c = mix(c, vec3(1.4,1.6,1.6), smoothstep(0.55,1.0,y)); gl_FragColor = vec4(c,1.0); }' })));
+    scene.environment = pm.fromScene(es, 0.03).texture; pm.dispose();
+  }
 
-  const mantaVis = { value: 0 };
-  const manta = new THREE.Mesh(mantaGeometry(), new THREE.ShaderMaterial({ vertexShader: MANTA_V, fragmentShader: MANTA_F,
-    uniforms: { uWater: water, uFog: { value: 0.03 }, uVis: mantaVis, uLight: light, uTime: time, uFlap: { value: 1 } }, side: THREE.DoubleSide, transparent: true }));
-  manta.frustumCulled = false;
-  const turtleVis = { value: 0 };
-  const turtle = new THREE.Mesh(turtleGeometry(), new THREE.ShaderMaterial({ vertexShader: TURTLE_V, fragmentShader: TURTLE_F,
-    uniforms: { uWater: water, uFog: fog, uVis: turtleVis, uLight: light, uTime: time }, transparent: true }));
-  turtle.frustumCulled = false;
+  // blue tangs: the signature school, in the sunlit water
+  const tangVis = { value: 0 }, lanternVis = { value: 0 }, silverVis = { value: 0 };
+  const tangSkin = paintFish(TANG, 'tang');
+  const tangGeo = fishGeometry(TANG, small ? 22 : 34, small ? 14 : 22);
+  const tangMat = fishMaterial(tangSkin, { vis: tangVis, key: 'tang', metalness: 0.1, env: 0.8 });
+  const nTang = small ? 40 : 80;
+  const blue = new School(new THREE.InstancedMesh(tangGeo, tangMat, nTang), nTang, { z0: -6.5, z1: small ? -12 : -15, size: small ? 0.27 : 0.32,
+    speed: 1.15, neigh: 1.5, sep: 0.62, coh: 0.75, ali: 1.4, sepW: 0.7, seek: 0.32, maxF: 2.2 });
+  // lanternfish: small, silver, with rows of light organs: the luminous school of the Deep
+  const lanSkin = paintFish(LANTERN, 'lantern');
+  const lanMat = fishMaterial(lanSkin, { vis: lanternVis, key: 'lantern', metalness: 0.55, env: 1.0, head: 0.66 });
+  const nLan = small ? 34 : 70;
+  const lantern = new School(new THREE.InstancedMesh(fishGeometry(LANTERN, small ? 18 : 26, small ? 12 : 16), lanMat, nLan), nLan,
+    { z0: -6.5, z1: small ? -11 : -14, size: small ? 0.2 : 0.23, speed: 1.0, neigh: 1.2, sep: 0.42, coh: 0.8, ali: 1.5, sepW: 0.6, seek: 0.34, maxF: 2.4 });
+  // silver school in the Exploration: the CC0 barramundi model where the device can afford it, else procedural
+  const nSil = small ? 0 : 36;
+  let silver = null;
+  scene.add(blue.mesh, lantern.mesh);
+  if (nSil) {
+    loadBarramundi(new URL('../models/barramundi.glb', import.meta.url).href).then(({ geometry, skin }) => {
+      const m = fishMaterial(skin, { vis: silverVis, key: 'barra', metalness: 0.35, env: 1.0, wave: 3.6, head: 0.83 });
+      silver = new School(new THREE.InstancedMesh(geometry, m, nSil), nSil, { z0: -13, z1: -21, size: 0.36, speed: 1.3,
+        neigh: 1.8, sep: 0.8, coh: 0.8, ali: 1.5, sepW: 0.6, seek: 0.28, maxF: 2.0 });
+      scene.add(silver.mesh);
+    }).catch(() => {});
+  }
+
+  const mantaVis = { value: 0 }, turtleVis = { value: 0 };
+  const manta = new THREE.Mesh(mantaGeometry(small ? 40 : 64, small ? 14 : 22), mantaMaterial(mantaVis)); manta.frustumCulled = false;
+  const turtle = new THREE.Mesh(turtleGeometry(small ? 0.7 : 1), turtleMaterial(turtleVis)); turtle.frustumCulled = false;
   const whaleVis = { value: 0 }, whaleFog = { value: 0.03 };
   const whale = new THREE.Mesh(whaleGeometry(), new THREE.ShaderMaterial({ vertexShader: WHALE_V, fragmentShader: WHALE_F,
     uniforms: { uWater: water, uFog: whaleFog, uVis: whaleVis, uTime: time }, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
@@ -564,17 +416,17 @@ export function createMarine(renderer, camera, state, tier) {
 
   // jellyfish: a bell plus trailing tentacles and four longer oral arms
   const jellyVis = { value: 0 };
-  const bellGeo = new THREE.SphereGeometry(1, 36, 18, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  const bellGeo = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.52);
   const jellies = [];
   const nJ = small ? 3 : 5;
   for (let i = 0; i < nJ; i++) {
     const seed = { value: Math.random() * 10 };
-    const tint = { value: new THREE.Color().setHSL(rnd(0.52, 0.62), 0.6, 0.72) };
+    const tint = { value: new THREE.Color().setHSL(rnd(0.52, 0.62), 0.55, 0.72) };
     const g = new THREE.Group();
     const bell = new THREE.Mesh(bellGeo, new THREE.ShaderMaterial({ vertexShader: JELLY_BELL_V, fragmentShader: JELLY_BELL_F,
       uniforms: { uWater: water, uFog: fog, uVis: jellyVis, uTime: time, uSeed: seed, uTint: tint },
       side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    const T = [], A = [], L = [], S = 22, K = small ? 14 : 22;
+    const T = [], A = [], L = [], S = 28, K = small ? 16 : 26;
     for (let k = 0; k < K + 4; k++) {
       const arm = k >= K ? 1 : 0, ang = arm ? (k - K) / 4 * Math.PI * 2 + 0.4 : k / K * Math.PI * 2;
       for (let s = 0; s < S; s++) for (const e of [s, s + 1]) { T.push(e / S); A.push(ang); L.push(arm); }
@@ -588,8 +440,7 @@ export function createMarine(renderer, camera, state, tier) {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     tent.frustumCulled = false; bell.frustumCulled = false;
     g.add(bell, tent);
-    const side = i % 2 ? 1 : -1;
-    jellies.push({ g, side, fx: rnd(0.55, 0.9), y: rnd(-1, 1), z: rnd(-8, small ? -12 : -16), s: rnd(0.45, 0.8), seed: seed.value, tilt: rnd(-0.25, 0.25) });
+    jellies.push({ g, side: i % 2 ? 1 : -1, fx: rnd(0.55, 0.9), y: rnd(-1, 1), z: rnd(-8, small ? -12 : -16), s: rnd(0.45, 0.8), seed: seed.value, tilt: rnd(-0.25, 0.25) });
     scene.add(g);
   }
 
@@ -607,18 +458,19 @@ export function createMarine(renderer, camera, state, tier) {
   scene.add(kelp);
 
   /* reading rectangles, in normalised device coordinates */
-  const SEL = 'main h1,main h2,main h3,main p,main dt,main dd,main li,main summary,main .big';
-  let els = [], rects = new Float32Array(0), rectAt = -1;
+  const SEL = 'main h1,main h2,main h3,main p,main dt,main dd,main li,main summary,main .big,main figure,main table,main .btn';
+  let els = [], rects = new Float32Array(0), scores = new Float32Array(GX * GY);
   const collect = () => { els = Array.from(document.querySelectorAll(SEL)); };
   collect(); addEventListener('load', collect);
   function measureRects() {
-    const W = innerWidth, H = innerHeight, out = [], pad = 10;
+    const W = innerWidth, H = innerHeight, out = [], pad = 14;
     for (const e of els) {
       const r = e.getBoundingClientRect();
       if (r.bottom < 0 || r.top > H || r.width === 0) continue;
       out.push((r.left - pad) / W * 2 - 1, (r.right + pad) / W * 2 - 1, 1 - (r.bottom + pad) / H * 2, 1 - (r.top - pad) / H * 2);
     }
     rects = Float32Array.from(out);
+    scores = openScores(rects);
   }
 
   /* crossings for the big animals */
@@ -627,22 +479,43 @@ export function createMarine(renderer, camera, state, tier) {
   const mantaRun = cross({}, small ? 34 : 42, 10, 22), turtleRun = cross({}, small ? 30 : 38, 18, 40), whaleRun = cross({}, 70, 25, 50);
   function advance(run, dt, active) {
     if (run.t < 0) { if (active) run.t += dt; return -1; }
-    if (!active && run.t < 0.5) return -1;               // wait at the start line until the zone is in view
+    if (!active && run.t < 0.5) return -1;
     run.t += dt;
     if (run.t > run.dur) { run.t = -rnd(run.gapMin, run.gapMax); run.side *= -1; return -1; }
     return run.t / run.dur;
   }
 
-  /* per-frame */
   let lastScroll = scrollY, zoneIx = -1, rectTimer = 0;
   const ping = { x: 0, y: 0, t: -100 };
-  const goalPhase = { blue: Math.random() * 6, silver: Math.random() * 6 };
-  const api = { scene, blue, silver, stats: {}, runs: { manta: mantaRun, turtle: turtleRun, whale: whaleRun } };
-
-  api.ping = (x, y, clock) => { ping.x = x * 2 - 1; ping.y = y * 2 - 1; ping.t = clock; blue.dash = Math.max(blue.dash, 0.8); silver.dash = Math.max(silver.dash, 0.8); };
+  const api = { scene, blue, lantern, stats: {}, runs: { manta: mantaRun, turtle: turtleRun, whale: whaleRun }, inspect };
+  api.ping = (x, y, clock) => { ping.x = x * 2 - 1; ping.y = y * 2 - 1; ping.t = clock; };
   api.setTier = t => {
-    if (t === 'low') { blue.setCount(28); silver.setCount(0); kelp.count = Math.min(nK, 6); }
-    else if (t === 'mid') { blue.setCount(Math.min(blue.max, 60)); silver.setCount(Math.min(silver.max, 26)); }
+    if (t === 'low') { blue.setCount(24); lantern.setCount(20); if (silver) silver.setCount(0); kelp.count = Math.min(nK, 6); }
+    else if (t === 'mid') { blue.setCount(Math.min(blue.max, 44)); lantern.setCount(Math.min(lantern.max, 36)); if (silver) silver.setCount(18); }
+  };
+
+  const inspectView = (dt, clock, aspect) => {
+    // one creature, large and centred, turning slowly so its form and its motion can be judged
+    for (const o of [blue.mesh, lantern.mesh, manta, turtle, whale, kelp, ...jellies.map(j => j.g)]) o.visible = false;
+    if (silver) silver.mesh.visible = false;
+    const show = { tang: blue, lantern, silver }[inspect];
+    const a = 0.65 * Math.sin(clock * 0.3);   // swing either side of a side view
+    if (show) {
+      show.mesh.visible = true; show.setCount(1); show.mesh.material.userData.vis.value = 1;
+      show.pos.set([0, 0, -2.6], 0); show.dir.set([Math.cos(a), 0, Math.sin(a)], 0); show.size[0] = 1;
+      show.phase[0] += dt * 7; show.bank[0] = 0; const st = show.state.array; st[0] = show.phase[0]; st[1] = 0; st[2] = 0; st[3] = 0.05 * Math.sin(clock * 0.7);
+      show.state.needsUpdate = true; show.write();
+    } else if (inspect === 'manta') {
+      manta.visible = true; mantaVis.value = 1; manta.position.set(0, -0.2, -6.5); manta.scale.setScalar(1.25);
+      manta.rotation.set(-0.85 + 0.2 * Math.sin(clock * 0.3), -Math.PI / 2 + 0.5 * Math.sin(a), 0);
+    } else if (inspect === 'turtle') {
+      turtle.visible = true; turtleVis.value = 1; turtle.position.set(0, -0.1, -4.4); turtle.scale.setScalar(1);
+      turtle.rotation.set(0.45, 2.6 + 0.6 * Math.sin(a), 0.05);
+    } else if (inspect === 'jelly') {
+      const j = jellies[0]; j.g.visible = true; jellyVis.value = 1; j.g.position.set(0, 0.9, -5); j.g.scale.setScalar(1); j.g.rotation.set(0.15, clock * 0.1, 0);
+    } else if (inspect === 'whale') {
+      whale.visible = true; whaleVis.value = 1; whale.position.set(0, 0, -40); whale.rotation.set(0, 0.3 + 0.2 * Math.sin(a), 0); whaleFog.value = 0.012;
+    }
   };
 
   api.update = (dt, clock, s) => {
@@ -651,58 +524,49 @@ export function createMarine(renderer, camera, state, tier) {
     const { wS, wT, wM, wA } = biomes(d);
     const under = 1 - Math.min(1, s.above * 1.6);
     waterColour(d, warm, water.value);
-    fog.value = 0.032 + 0.05 * (wM + wA) + 0.02 * wT - 0.012 * warm;
-    const lit = Math.max(wS + wT * 0.45 + wM * 0.12 + wA * 0.1, warm * 0.9);
+    fog.value = 0.03 + 0.05 * (wM + wA) + 0.02 * wT - 0.012 * warm;
+    const lit = Math.max(wS + wT * 0.45 + wM * 0.08 + wA * 0.06, warm * 0.9);
     light.value.setRGB(1.05 * lit + 0.04, 1.1 * lit + 0.06, 1.12 * lit + 0.08);
-    shallow.value = Math.max(wS, warm);
+    hemi.intensity = 0.25 + 1.1 * lit; sun.intensity = 2.6 * lit * lit;
+    scene.environmentIntensity = 0.15 + 0.85 * lit;
+    SHARED.uCaustic.value = Math.max(wS, warm) * 0.9;
 
-    // scroll moves the world past the visitor (nearer things faster)
+    if (inspect) { inspectView(dt, clock, aspect); return; }
+
     const sy = scrollY, dyPx = sy - lastScroll; lastScroll = sy;
     const scrollShift = Math.max(-0.6, Math.min(0.6, dyPx / innerHeight * 0.55));
-
-    rectTimer -= dt; if (rectTimer <= 0) { measureRects(); rectTimer = 0.2; }
-    const ctx = { aspect, rects, vBias: aspect > 1 ? 1.8 : 1, dimK: aspect > 1 ? 1 : 0.7, avoidK: aspect > 1 ? 1 : 0.35, pa: s.pa || 0, cx: (s.px - 0.5) * 2, cy: (s.py - 0.5) * 2,
+    rectTimer -= dt; if (rectTimer <= 0 || Math.abs(dyPx) > 40) { measureRects(); rectTimer = 0.25; }
+    const ctx = { aspect, rects, dimK: aspect > 1 ? 1 : 0.9, pa: s.pa || 0, cx: (s.px - 0.5) * 2, cy: (s.py - 0.5) * 2,
       pingAge: clock - ping.t, pingX: ping.x, pingY: ping.y, scrollShift };
-
-    // zone changes send the blue school across the screen: the signature crossing
     const zi = d < 0.22 ? 0 : d < 0.49 ? 1 : d < 0.95 ? 2 : 3;
-    if (zone(zi)) { goalPhase.blue += Math.PI; blue.dash = 1; }
+    const crossed = zoneIx !== -1 && zi !== zoneIx; zoneIx = zi;
 
-    // blue school: shallows to the deep (luminous there), gone in the Observatory, back for the Horizon
-    const bv = under * Math.max(ss(0.02, 0.06, d) * (1 - ss(0.88, 0.95, d)), warm) ;
-    blueVis.value = bv; blue.mesh.visible = bv > 0.01;
-    blue.mat.uniforms.uGlow.value = Math.max(0, wM + wA * 0.5 - warm) * 1.0 + wT * 0.25;
-    if (blue.mesh.visible) {
-      goalPhase.blue += dt * 0.045;
-      const zc = -10, hh = -zc * TAN, hw = hh * aspect;
-      // dwell in the side margins, cross between them now and then
-      blue.goal[0] = Math.tanh(Math.sin(goalPhase.blue) * 3) * hw * (aspect > 1 ? 0.7 : 0.35);
-      blue.goal[1] = Math.sin(goalPhase.blue * 0.73 + 1) * hh * 0.35;
-      blue.goal[2] = zc;
-      blue.step(dt, ctx);
+    // blue tangs: the sunlit water, and back again for the Horizon
+    const bv = under * Math.max(ss(0.02, 0.06, d) * (1 - ss(0.40, 0.48, d)), warm);
+    tangVis.value = bv; blue.mesh.visible = bv > 0.01;
+    if (blue.mesh.visible) { if (crossed) blue.dash = 1; blue.pickGoal(dt, scores, crossed); blue.step(dt, ctx); }
+    // lanternfish: the Deep
+    const lv = under * ss(0.46, 0.56, d) * (1 - ss(0.90, 0.96, d)) * (1 - warm);
+    lanternVis.value = lv; lantern.mesh.visible = lv > 0.01;
+    if (lantern.mesh.visible) {
+      lanMat.emissiveIntensity = 1.4 + Math.max(0, 1 - (clock - ping.t) / 3) * 2;
+      if (crossed) lantern.dash = 1; lantern.pickGoal(dt, scores, crossed); lantern.step(dt, ctx);
     }
     // silver school in the Exploration
     const sv = under * ss(0.18, 0.26, d) * (1 - ss(0.50, 0.58, d)) * (1 - warm);
-    silverVis.value = sv; silver.mesh.visible = sv > 0.01 && silver.n > 0;
-    if (silver.mesh.visible) {
-      goalPhase.silver += dt * 0.035;
-      const zc = -20, hh = -zc * TAN, hw = hh * aspect;
-      silver.goal[0] = Math.sin(goalPhase.silver + 2) * hw * 0.7; silver.goal[1] = Math.cos(goalPhase.silver * 0.8) * hh * 0.25 + hh * 0.2; silver.goal[2] = zc;
-      silver.step(dt, ctx);
-    }
+    silverVis.value = sv;
+    if (silver) { silver.mesh.visible = sv > 0.01 && silver.n > 0; if (silver.mesh.visible) { silver.pickGoal(dt, scores, false); silver.goal[2] = -17; silver.step(dt, ctx); } }
 
-    // manta: slow crossings through the Exploration
+    // manta: emerges from the haze below and glides up and over the viewer
     const mActive = under * ss(0.16, 0.24, d) * (1 - ss(0.52, 0.6, d)) * (1 - warm);
     const mp = advance(mantaRun, dt, mActive > 0.3);
     manta.visible = mp >= 0 && mActive > 0.01;
     if (manta.visible) {
-      // it emerges from the haze far below and glides up and over the viewer, belly lit, wings spread across the view
       const e = mp * mp * (3 - 2 * mp), z = -58 + e * (small ? 46 : 42), hh = -z * TAN, hw = hh * aspect, sc = small ? 1.25 : 1.9;
       manta.position.set(mantaRun.side * (0.45 - 0.6 * e) * hw, (-0.22 + 0.58 * e) * hh + Math.sin(clock * 0.4) * 0.2, z);
       manta.rotation.set(-0.72 - 0.22 * e, -Math.PI / 2 + mantaRun.side * 0.3, Math.sin(clock * 0.45) * 0.05);
       manta.scale.setScalar(sc);
-      manta.material.uniforms.uFog.value = fog.value * 0.5;
-      mantaVis.value = mActive * Math.min(1, mp * 5, (1 - mp) * 6);
+      mantaVis.value = mActive * Math.min(1, mp * 5, (1 - mp) * 6) * (aspect > 1 ? 1 : 0.7);
     }
     // turtle: an occasional visitor in the upper Exploration
     const tActive = under * ss(0.14, 0.22, d) * (1 - ss(0.40, 0.48, d)) * (1 - warm);
@@ -713,10 +577,9 @@ export function createMarine(renderer, camera, state, tier) {
       turtle.position.set((tp * 2 - 1) * (hw + 2.5) * -turtleRun.side, -hh * 0.45 + Math.sin(clock * 0.35) * 0.25 + tp * hh * 0.3, z);
       turtle.rotation.set(0.55, turtleRun.side > 0 ? Math.PI : 0, 0.08 + 0.06 * Math.sin(clock * 0.55));
       turtle.scale.setScalar(sc);
-      turtleVis.value = tActive * Math.min(1, tp * 8, (1 - tp) * 8);
+      turtleVis.value = tActive * Math.min(1, tp * 8, (1 - tp) * 8) * (aspect > 1 ? 1 : 0.6);
     }
-    // whale: rare, far and faint, twilight into the Deep
-    // against the light from above, where a dark shape still reads
+    // whale: rare, far and faint, against the light from above
     const wActive = under * ss(0.30, 0.40, d) * (1 - ss(0.62, 0.70, d)) * (1 - warm);
     const wp = advance(whaleRun, dt, wActive > 0.3);
     whale.visible = wp >= 0 && wActive > 0.01;
@@ -727,16 +590,16 @@ export function createMarine(renderer, camera, state, tier) {
       whaleFog.value = 0.011 + 0.006 * wM;
       whaleVis.value = wActive * Math.min(1, wp * 6, (1 - wp) * 6) * 0.9;
     }
-    // jellyfish in the Deep, kept toward the sides
+    // jellyfish in the Deep, kept toward the sides, rising a little with each pulse
     const jv = under * ss(0.44, 0.54, d) * (1 - ss(0.92, 0.975, d)) * (1 - warm);
-    jellyVis.value = jv;
+    jellyVis.value = jv * (aspect > 1 ? 1 : 0.55);   // on a phone the jellies share the column with the text: keep them faint
     for (const j of jellies) {
       j.g.visible = jv > 0.01;
       if (!j.g.visible) continue;
       const hh = -j.z * TAN, hw = hh * aspect;
       const pulse = Math.pow(0.5 + 0.5 * Math.sin(clock * 1.25 + j.seed * 6), 2);
-      j.y += dt * (0.05 + pulse * 0.12) + scrollShift * (10 / -j.z);
-      if (j.y * hh > hh * 1.4) j.y = -1.6; if (j.y * hh < -hh * 1.8) j.y = 1.3;
+      j.y += dt * (0.03 + pulse * 0.12) + scrollShift * (10 / -j.z);
+      if (j.y > 1.4) j.y = -1.6; if (j.y < -1.8) j.y = 1.3;
       const sideX = aspect > 1 ? j.fx : 0.25 + j.fx * 0.6;
       j.g.position.set(j.side * sideX * hw + Math.sin(clock * 0.1 + j.seed) * 0.4, j.y * hh, j.z);
       j.g.rotation.set(j.tilt * 0.4, clock * 0.05, j.tilt + Math.sin(clock * 0.3 + j.seed) * 0.06);
@@ -749,8 +612,7 @@ export function createMarine(renderer, camera, state, tier) {
       const m = new THREE.Matrix4();
       kelpBase.forEach((k, i) => {
         const hh = -k.z * TAN, hw = hh * aspect;
-        const x = k.side * k.f * hw, y = -hh * 1.05 - (d / 0.3) * hh * 1.6;
-        m.makeScale(k.w, k.h, 1).setPosition(x, y, k.z);
+        m.makeScale(k.w, k.h, 1).setPosition(k.side * k.f * hw, -hh * 1.05 - (d / 0.3) * hh * 1.6, k.z);
         kelp.setMatrixAt(i, m);
       });
       kelp.instanceMatrix.needsUpdate = true;
@@ -759,12 +621,13 @@ export function createMarine(renderer, camera, state, tier) {
     if (!api._mt || clock - api._mt > 0.5) {
       api._mt = clock;
       const b = blue.mesh.visible ? blue.measure(aspect, innerHeight) : { on: 0, px: 0 };
-      Object.assign(api.stats, { blueOnScreen: b.on, bluePx: b.px, blueVis: +bv.toFixed(2), silver: silver.mesh.visible, manta: manta.visible,
-        turtle: turtle.visible, whale: whale.visible, jellies: jellies[0].g.visible ? nJ : 0, kelp: kelp.visible,
-        behindText: blue.mesh.visible ? +(blue.dim.slice(0, blue.n).reduce((a, v) => a + v, 0) / blue.n).toFixed(2) : 0 });
+      const l = lantern.mesh.visible ? lantern.measure(aspect, innerHeight) : { on: 0, px: 0 };
+      const avgDim = sc => sc.mesh.visible ? +(sc.dim.slice(0, sc.n).reduce((a, v) => a + v, 0) / sc.n).toFixed(2) : 0;
+      Object.assign(api.stats, { tangOnScreen: b.on, tangPx: b.px, lanternOnScreen: l.on, lanternPx: l.px,
+        silver: !!(silver && silver.mesh.visible), manta: manta.visible, turtle: turtle.visible, whale: whale.visible,
+        jellies: jellies[0].g.visible ? nJ : 0, kelp: kelp.visible, tangBehindText: avgDim(blue), lanternBehindText: avgDim(lantern) });
     }
   };
-  function zone(zi) { const changed = zoneIx !== -1 && zi !== zoneIx; zoneIx = zi; return changed; }
 
   api.render = () => renderer.render(scene, camera);
   return api;

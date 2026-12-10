@@ -303,7 +303,7 @@ export function start(canvas, state) {
   const marine = createMarine(renderer, pCam, state, tier);
   if (tier === 'low') marine.setTier('low');
   const gov = { ema: 0, n: 0, pinned: !!q };
-  const ocean = window.__ocean = { tier, fps: 0, stats: marine.stats, runs: marine.runs };
+  const ocean = window.__ocean = { tier, fps: 0, stats: marine.stats, runs: marine.runs, marine };
 
   // Sonar ping: any click or tap on the water itself (not on text, links or controls) while below the surface.
   let clock = 0;
@@ -320,11 +320,14 @@ export function start(canvas, state) {
   const s = { above: state.above, depth: state.depth, warm: state.warm, pa: 0, px: 0.5, py: 0.5 };
   let t0 = performance.now(), last = 0, raf = 0, drift = 0;
   const minFrame = small ? 1000 / 30 : 0;
+  // QA close-ups: ?inspect=<creature>&d=<depth> holds the water at one depth with the surface out of view
+  const inspectD = marine.inspect ? parseFloat((/[?&]d=([\d.]+)/.exec(location.search) || [])[1] || '0.3') : -1;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (now - last < minFrame) return;
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
     const k = 1 - Math.pow(0.0015, dt);
+    if (inspectD >= 0) { state.depth = inspectD; state.above = 0; state.warm = 0; }
     s.above += (state.above - s.above) * k; s.depth += (state.depth - s.depth) * k; s.warm += (state.warm - s.warm) * k;
     s.px += ((state.px ?? 0.5) - s.px) * k * 0.6; s.py += ((state.py ?? 0.5) - s.py) * k * 0.6;
     s.pa += ((state.pa || 0) - s.pa) * k * 0.3; if (state.pa) state.pa *= 0.985;   // the light fades when the cursor rests
