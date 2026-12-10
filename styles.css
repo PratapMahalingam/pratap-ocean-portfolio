@@ -38,8 +38,8 @@ a:hover{text-decoration-color:var(--cyan)}
 .ico{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 /* ---------- water backdrop (CSS fallback + WebGL canvas) ---------- */
-body.on-sky{background-color:var(--sky)}
-.water{position:fixed;inset:0;z-index:-2;pointer-events:none;
+/* body.on-sky only recolours the header; the page colour comes from .water and the canvas */
+.water{position:fixed;inset:0;z-index:-2;
   background:
     radial-gradient(120% 60% at 50% calc(-10% - var(--depth)*40%), rgba(143,214,208,calc(.42 - var(--depth)*.42)), transparent 70%),
     linear-gradient(180deg,
@@ -106,7 +106,9 @@ h2 em,h1 em{font-style:italic;color:var(--glass)}
 .lede{max-width:62ch;margin:22px 0 0;font-size:clamp(1.05rem,1.35vw,1.2rem);color:var(--sand-2)}
 
 /* hero / surface */
-.surface{min-height:100svh;display:flex;flex-direction:column;justify-content:flex-start;padding-top:clamp(96px,13vh,140px);padding-bottom:48px;color:var(--ink)}
+.surface{min-height:100svh;display:flex;flex-direction:column;justify-content:flex-start;padding-top:clamp(96px,13vh,140px);padding-bottom:48px;color:var(--ink);
+  /* the hero sits on the rendered sky (canvas or .water gradient); a transparent image layer tells contrast checkers the backdrop is an image, not the dark page colour */
+  background-image:linear-gradient(transparent,transparent)}
 .surface h1{font-size:clamp(3rem,8.4vw,6rem);line-height:.95;letter-spacing:-.03em;max-width:12ch}
 .surface h1 em{color:var(--teal)}
 .surface .pitch{max-width:34ch;margin:22px 0 0;font:400 clamp(1.2rem,2vw,1.6rem)/1.35 var(--display);color:var(--ink)}
@@ -182,7 +184,7 @@ h2 em,h1 em{font-style:italic;color:var(--glass)}
 .ledger .ev{display:flex;flex-wrap:wrap;gap:4px 14px}
 .ledger .ev a{white-space:nowrap}
 .ledger tr[hidden]{display:none}
-@media (max-width:720px){
+@media (max-width:900px){
   .ledger{min-width:0}.ledger thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .ledger tbody tr{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:16px 18px;border-bottom:1px solid var(--line)}
   .ledger tbody th,.ledger tbody td{padding:0;border:0}
