@@ -1,35 +1,56 @@
-// The descent: one full-screen water shader plus a particle field, driven by state.{above, depth, warm, speed}.
-// Loaded lazily by main.js only when WebGL is available and the visitor has not asked for reduced motion.
+// The descent: one full-screen water shader with five environments blended by depth, plus a particle
+// field. Driven by state.{above, depth, warm, speed, px, py, pa} from main.js.
+// Loaded lazily only when WebGL is available, a GPU is present and the visitor has not asked for reduced motion.
+//
+// Environments (depth d is sqrt(metres / 4200)):
+//   surface    sky, sun and a wind-driven sea seen from above
+//   sunlit     0–200 m    reef shelf below, caustic light, strong rays, rising bubbles
+//   twilight   200–1000 m canyon walls in three layers of blue haze that slide past as you sink
+//   midnight   1000–4000 m near darkness; bioluminescence answers the cursor
+//   abyss      4000 m+    a bathymetric seafloor, read by a sonar sweep (the Observatory)
+//   ascent     the Horizon: light returns from above
+// Signature interaction: click or tap anywhere in the water to send a sonar ping. It rings outward,
+// lights up the particles it passes and, in the deep, wakes the bioluminescence.
 import * as THREE from '../vendor/three/three.module.min.js';
 
 const FRAG = /* glsl */`
 precision highp float;
-uniform float uTime, uAbove, uDepth, uWarm, uHz;
-uniform vec2 uRes;
+uniform float uTime, uAbove, uDepth, uWarm, uHz, uPa, uPingT;
+uniform vec2 uRes, uPtr, uPing;
 varying vec2 vUv;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
   return mix(mix(hash(i), hash(i+vec2(1,0)), u.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y); }
 float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ v += a*noise(p); p *= 2.03; a *= 0.5; } return v; }
+float fbm3(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 3; i++){ v += a*noise(p); p *= 2.07; a *= 0.5; } return v; }
+// ridged noise sharpened into the bright web that sunlight makes on a sea floor
+float caustic(vec2 p, float t){
+  vec2 w = vec2(fbm3(p*0.7 + t*0.05), fbm3(p*0.7 - t*0.04 + 3.1));
+  float a = 1.0 - abs(noise(p*1.6 + w*2.2 + t*0.20)*2.0 - 1.0);
+  float b = 1.0 - abs(noise(p*2.3 - w*1.7 - t*0.16 + 7.0)*2.0 - 1.0);
+  return pow(a, 7.0)*0.7 + pow(b, 9.0)*0.6;
+}
 
 float wave(vec2 p, float t){
   float h = sin(p.x*0.35 + t*0.6)*0.30 + sin(p.y*0.50 - t*0.75 + p.x*0.2)*0.22;
   h += (fbm(p*0.55 + vec2(t*0.10, t*0.07)) - 0.5)*0.9;
-  h += (fbm(p*2.2 - vec2(t*0.22, 0.0)) - 0.5)*0.22;
+  h += (fbm3(p*2.2 - vec2(t*0.22, 0.0)) - 0.5)*0.22;
   return h;
 }
 const vec3 SUN = vec3(0.16, 0.085, 0.983);
 vec3 sky(vec3 rd){
   float y = max(rd.y, 0.0);
-  vec3 c = mix(vec3(0.89, 0.92, 0.91), vec3(0.66, 0.77, 0.82), pow(y, 0.45));
+  vec3 c = mix(vec3(0.89, 0.92, 0.91), vec3(0.62, 0.75, 0.81), pow(y, 0.45));
   float s = max(dot(rd, normalize(SUN)), 0.0);
-  c += vec3(1.0, 0.96, 0.88)*(pow(s, 900.0)*1.6 + pow(s, 12.0)*0.18);
+  c += vec3(1.0, 0.96, 0.88)*(pow(s, 900.0)*1.6 + pow(s, 12.0)*0.20);
+  // a few high, thin clouds
+  vec2 q = rd.xz / max(rd.y, 0.04) * 0.6;
+  c = mix(c, vec3(0.97, 0.98, 0.97), smoothstep(0.55, 0.85, fbm3(q + uTime*0.006)) * smoothstep(0.0, 0.25, y) * 0.55);
   return c;
 }
 vec3 aboveWater(vec2 uv){
-  float hz = uHz;                                // horizon in clip space: the sky holds the text
-  vec3 rd = normalize(vec3(uv.x, uv.y - hz, 1.6));
+  vec3 rd = normalize(vec3(uv.x, uv.y - uHz, 1.6));
   if (rd.y > 0.0) return sky(rd);
   float camH = mix(1.2, 3.6, uAbove);
   float t = camH / -rd.y;
@@ -39,39 +60,133 @@ vec3 aboveWater(vec2 uv){
   n = normalize(mix(n, vec3(0,1,0), clamp(t/140.0, 0.0, 0.92)));
   vec3 r = reflect(rd, n);
   float fres = 0.03 + 0.97*pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
-  vec3 col = mix(vec3(0.025, 0.10, 0.14), sky(r), fres);
-  col += vec3(1.0, 0.95, 0.86) * pow(max(dot(r, normalize(SUN)), 0.0), 420.0) * 3.2;
+  vec3 body = mix(vec3(0.03, 0.13, 0.16), vec3(0.05, 0.24, 0.26), clamp(h + 0.4, 0.0, 1.0));   // sub-surface colour in the troughs
+  vec3 col = mix(body, sky(r), fres);
+  col += vec3(1.0, 0.95, 0.86) * pow(max(dot(r, normalize(SUN)), 0.0), 420.0) * 3.4;
   return mix(col, vec3(0.83, 0.88, 0.88), smoothstep(40.0, 190.0, t)*0.8);
 }
-vec3 underwater(vec2 uv){
-  float d = uDepth;
-  vec3 shallow = vec3(0.10, 0.36, 0.40), mid = vec3(0.025, 0.13, 0.20), deep = vec3(0.006, 0.028, 0.050);
-  vec3 col = d < 0.55 ? mix(shallow, mid, d/0.55) : mix(mid, deep, (d-0.55)/0.45);
-  float up = smoothstep(-1.3, 1.2, uv.y);
-  col *= mix(0.55, 1.3, up*(1.0 - d*0.7));
-  // god-rays: slanted bands that fade with depth
-  float x = uv.x*0.85 + uv.y*0.32;
-  float r = pow(fbm(vec2(x*2.6 + uTime*0.035, uTime*0.02))*0.6 + fbm(vec2(x*6.5 - uTime*0.05, 4.0 + uTime*0.03))*0.4, 3.2) * 2.4;
-  r *= smoothstep(-1.1, 1.0, uv.y) * (1.0 - smoothstep(0.12, 0.62, d));
-  col += vec3(0.50, 0.82, 0.78) * r * 0.32;
-  // surface shimmer seen from just below
-  float sh = fbm(uv*vec2(5.0, 13.0) + vec2(uTime*0.12, uTime*0.07));
-  col += vec3(0.65, 0.92, 0.88) * pow(sh, 4.0) * smoothstep(0.55, 1.0, uv.y) * (1.0 - smoothstep(0.0, 0.22, d)) * 0.7;
-  // dawn on the ascent
-  col = mix(col, col*vec3(1.22, 1.06, 0.92) + vec3(0.05, 0.035, 0.0)*(uv.y + 1.0), uWarm*0.4);
-  col *= 1.0 - 0.30*dot(uv*0.55, uv*0.55);
+
+float ridge(float x, float seed, float f){ return fbm(vec2(x*f + seed, seed*1.7)); }
+
+vec3 underwater(vec2 uv, vec2 suv){
+  float d = uDepth, t = uTime;
+  float wS = 1.0 - smoothstep(0.15, 0.27, d);                          // sunlit
+  float wT = smoothstep(0.15, 0.27, d) * (1.0 - smoothstep(0.44, 0.56, d)); // twilight
+  float wM = smoothstep(0.44, 0.56, d) * (1.0 - smoothstep(0.90, 0.975, d)); // midnight
+  float wA = smoothstep(0.90, 0.975, d);                               // abyss
+  float lift = uWarm;                                                  // ascent brings the light back
+
+  // open-water colour
+  vec3 cS = vec3(0.09, 0.40, 0.43), cT = vec3(0.025, 0.12, 0.22), cM = vec3(0.004, 0.018, 0.035), cA = vec3(0.006, 0.026, 0.040);
+  vec3 col = cS*wS + cT*wT + cM*wM + cA*wA;
+  col = mix(col, vec3(0.07, 0.33, 0.38), lift*0.75);
+  float up = smoothstep(-1.2, 1.1, uv.y);
+  col *= mix(0.5, 1.35, up*(1.0 - d*0.6));
+
+  // rays: strong in the shallows, returning on the ascent
+  float rayAmt = max(wS + wT*0.35, lift*0.8);
+  if (rayAmt > 0.01){
+    float x = uv.x*0.8 + uv.y*0.34;
+    float r = pow(fbm(vec2(x*2.4 + t*0.03, t*0.02))*0.6 + fbm3(vec2(x*7.0 - t*0.05, 4.0 + t*0.03))*0.4, 3.0) * 2.6;
+    r *= smoothstep(-1.0, 1.0, uv.y);
+    col += vec3(0.55, 0.88, 0.82) * r * 0.36 * rayAmt;
+    // the bright, rippling ceiling just below the surface
+    float sh = fbm3(uv*vec2(4.0, 11.0) + vec2(t*0.12, t*0.07));
+    col += vec3(0.7, 0.95, 0.9) * pow(sh, 3.5) * smoothstep(0.5, 1.0, uv.y) * 0.9 * max(wS*(1.0 - d*4.0), lift*0.5);
+  }
+
+  // sunlit: a reef shelf with caustics; it falls away below as you sink
+  if (wS > 0.01){
+    float drop = d / 0.22;                               // 0 at the surface, 1 at 200 m
+    float floorY = -0.30 - drop*1.05 - uv.x*0.10 + (fbm(vec2(uv.x*1.3, 2.0)) - 0.5)*0.45;
+    float onFloor = smoothstep(floorY + 0.015, floorY - 0.015, uv.y);
+    if (onFloor > 0.0){
+      float depthIn = clamp((floorY - uv.y)*1.5, 0.0, 1.0);
+      float z = 1.0 / (0.16 + depthIn);                    // cheap perspective: far at the shelf edge, near at the bottom
+      vec2 fp = vec2(uv.x * z, z) * 0.9;
+      float far = exp(-z*0.28);                            // detail fades into haze with distance
+      vec3 sand = mix(vec3(0.20, 0.42, 0.40), vec3(0.32, 0.50, 0.44), fbm3(fp*1.5));
+      float rock = smoothstep(0.55, 0.75, fbm(fp*0.6 + 11.0));
+      sand = mix(sand, vec3(0.06, 0.18, 0.20), rock*0.8);
+      sand += vec3(0.75, 1.0, 0.9) * caustic(fp*1.1, t) * (0.75 - rock*0.4) * far;
+      sand = mix(sand, cS*1.05, clamp((1.0 - far)*0.75 + drop*0.5, 0.0, 1.0));      // haze with distance
+      col = mix(col, sand, onFloor * wS);
+    }
+  }
+
+  // twilight: canyon walls in three hazy layers that rise past as you sink
+  if (wT > 0.01){
+    float prog = clamp((d - 0.16)/0.40, 0.0, 1.0);
+    for (int i = 0; i < 3; i++){
+      float fi = float(i);
+      float speed = 0.9 + fi*0.9;                         // nearer layers move faster
+      float base = -1.25 + fi*0.18 - prog*speed*0.9 + 0.55;
+      float side = abs(uv.x) * (0.55 + fi*0.12);
+      float edge = base + side*side*(0.9 - fi*0.15) + (ridge(uv.x, 3.0 + fi*7.0, 1.4 + fi*0.8) - 0.5)*(0.5 - fi*0.08);
+      float m = smoothstep(edge + 0.01, edge - 0.01, uv.y);
+      vec3 wall = mix(cT*0.72, cT*0.28, fi/2.0);
+      wall += vec3(0.12, 0.30, 0.36) * pow(fbm3(vec2(uv.x*3.0, uv.y*6.0) + fi), 3.0) * 0.10 * (1.0 - fi*0.4);
+      wall += vec3(0.10, 0.25, 0.30) * smoothstep(0.03, 0.0, abs(uv.y - edge)) * (0.35 - fi*0.1);   // faint rim light on each ridge   // faint relief
+      col = mix(col, wall, m * wT);
+    }
+    // marine haze
+    col += vec3(0.05, 0.14, 0.22) * fbm3(uv*1.2 + vec2(t*0.02, 0.0)) * 0.25 * wT;
+  }
+
+  // midnight: darkness, a few slow light-strings, and light where the cursor moves
+  if (wM > 0.01){
+    for (int i = 0; i < 3; i++){
+      float fi = float(i);
+      float cx = sin(t*0.05 + fi*2.1)*1.1 + (fi - 1.0)*0.9;
+      float sx = cx + sin(uv.y*(1.6 + fi*0.4) + t*(0.25 + fi*0.07) + fi)*0.18;
+      float beads = pow(0.5 + 0.5*sin(uv.y*38.0 - t*(1.2 + fi*0.3) + fi*5.0), 6.0);
+      float glow = exp(-abs(uv.x - sx)*90.0) * (0.25 + beads*0.9) * smoothstep(-1.1, -0.2, uv.y - fi*0.2 + 0.5) * smoothstep(1.2, 0.3, uv.y + fi*0.15);
+      col += vec3(0.30, 0.95, 0.85) * glow * 0.20 * wM;
+    }
+    float pd = length((suv - uPtr) * vec2(uRes.x/uRes.y, 1.0));
+    col += vec3(0.20, 0.75, 0.70) * exp(-pd*pd*16.0) * 0.08 * uPa * wM;
+  }
+
+  // abyss: bathymetric floor read by a sonar sweep
+  if (wA > 0.01){
+    float hz = -0.05;
+    if (uv.y < hz){
+      float z = 1.4 / (hz - uv.y + 0.02);
+      vec2 p = vec2(uv.x*z, z);
+      float h = fbm(p*0.22 + 4.0);
+      float lines = smoothstep(0.08, 0.0, abs(fract(h*14.0) - 0.5) - 0.42);
+      float fade = exp(-z*0.09);
+      vec3 floorC = mix(vec3(0.01, 0.04, 0.06), vec3(0.03, 0.09, 0.11), h);
+      float sweepR = fract(t*0.07)*26.0;
+      float sweep = exp(-abs(length(p - vec2(0.0, 4.0)) - sweepR)*1.3);
+      floorC += vec3(0.25, 0.85, 0.80) * lines * (0.10 + sweep*0.9) * fade;
+      col = mix(col, floorC, smoothstep(hz, hz - 0.05, uv.y) * wA * (1.0 - lift));
+    }
+  }
+
+  // sonar ping (signature interaction): an expanding ring from where the visitor clicked
+  float age = t - uPingT;
+  if (age < 4.0){
+    float pd = length((suv - uPing) * vec2(uRes.x/uRes.y, 1.0));
+    float rr = age * 0.9;
+    float ring = exp(-abs(pd - rr)*42.0) * (1.0 - age/4.0);
+    col += vec3(0.45, 1.0, 0.92) * ring * mix(0.18, 0.55, d);
+  }
+
+  col *= 1.0 - 0.32*dot(uv*0.55, uv*0.55);
   return col;
 }
+
 void main(){
   vec2 uv = (vUv*2.0 - 1.0) * vec2(uRes.x/uRes.y, 1.0);
   vec2 cuv = vec2(uv.x, vUv.y*2.0 - 1.0);
   vec3 col;
-  if (uAbove <= 0.001) col = underwater(cuv);
+  if (uAbove <= 0.001) col = underwater(cuv, vUv);
   else {
     // the waterline rises past the lens as the visitor leaves the surface
     float line = mix(1.35, -1.35, uAbove) + sin(uv.x*3.0 + uTime*1.2)*0.035 + sin(uv.x*7.0 - uTime*1.7)*0.015;
     float under = smoothstep(line + 0.012, line - 0.012, cuv.y);
-    col = mix(aboveWater(cuv), underwater(cuv), under);
+    col = mix(aboveWater(cuv), under > 0.0 ? underwater(cuv, vUv) : vec3(0.0), under);
     col += vec3(0.9, 1.0, 1.0) * smoothstep(0.02, 0.0, abs(cuv.y - line)) * 0.25 * (1.0 - uAbove) * step(0.02, uAbove);
   }
   col += (hash(gl_FragCoord.xy + uTime) - 0.5) / 255.0 * 2.0;   // dither against banding
@@ -79,61 +194,81 @@ void main(){
 }`;
 
 const P_VERT = /* glsl */`
-uniform float uTime, uDrift, uPx, uDepth;
+uniform float uTime, uDrift, uPx, uDepth, uShallow, uPingT, uPa;
+uniform vec2 uPing, uPtr, uAspect;
 attribute float aBio; attribute float aSeed;
-varying float vBio; varying float vAlpha;
+varying float vBio; varying float vAlpha; varying float vLit;
 void main(){
   vec3 p = position;
-  p.y = mod(p.y + uDrift + uTime*(0.12 + aSeed*0.10), 30.0) - 15.0;   // descending: the water rises past you
-  p.x += sin(uTime*0.25 + aSeed*12.0)*0.35;
+  // shallow water: bubbles rise; deeper: marine snow, with the water rising past you as you sink
+  float rise = uShallow * (0.6 + aSeed*0.8);
+  p.y = mod(p.y + uDrift + uTime*(0.12 + aSeed*0.10 + rise), 30.0) - 15.0;
+  p.x += sin(uTime*0.25 + aSeed*12.0)*0.35 + sin(uTime*2.0 + aSeed*30.0)*0.05*uShallow;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  float s = mix(1.0, 2.2, aSeed) * (aBio > 0.5 ? 1.8 : 1.0);
+  vec2 sp = gl_Position.xy / gl_Position.w * 0.5 + 0.5;
+  // light from the ping ring and from the cursor
+  float age = uTime - uPingT;
+  float pd = length((sp - uPing) * uAspect);
+  float ring = age < 4.0 ? exp(-abs(pd - age*0.9)*10.0) * (1.0 - age/4.0) : 0.0;
+  float near = exp(-pow(length((sp - uPtr) * uAspect), 2.0) * 30.0) * uPa;
+  vLit = ring + near * smoothstep(0.4, 0.7, uDepth);
+  float s = mix(1.0, 2.2, aSeed) * (aBio > 0.5 ? 1.8 : 1.0) * mix(1.0, 1.5, uShallow) * (1.0 + vLit*0.8);
   gl_PointSize = s * uPx * (14.0 / -mv.z);
   vBio = aBio;
   float pulse = 0.55 + 0.45*sin(uTime*(0.8 + aSeed*1.6) + aSeed*40.0);
-  vAlpha = aBio > 0.5 ? smoothstep(0.55, 0.85, uDepth) * pulse : 0.55;
+  vAlpha = aBio > 0.5 ? (smoothstep(0.5, 0.8, uDepth) * pulse + vLit) : 0.5 + vLit;
   vAlpha *= smoothstep(-32.0, -6.0, mv.z) * (1.0 - smoothstep(-4.0, -1.5, mv.z));
 }`;
 const P_FRAG = /* glsl */`
-precision mediump float;
-uniform float uVis;
-varying float vBio; varying float vAlpha;
+precision highp float;
+uniform float uVis, uShallow;
+varying float vBio; varying float vAlpha; varying float vLit;
 void main(){
-  float d = length(gl_PointCoord - 0.5);
-  float a = smoothstep(0.5, 0.0, d);
-  vec3 c = vBio > 0.5 ? vec3(0.55, 0.95, 0.90) : vec3(0.85, 0.88, 0.82);
-  gl_FragColor = vec4(c, a * vAlpha * uVis);
+  vec2 q = gl_PointCoord - 0.5;
+  float d = length(q);
+  // bubbles read as rings in the shallows; specks elsewhere
+  float speck = smoothstep(0.5, 0.0, d);
+  float bubble = smoothstep(0.5, 0.42, d) * smoothstep(0.25, 0.42, d) + smoothstep(0.2, 0.0, length(q + 0.15))*0.6;
+  float a = mix(speck, bubble, uShallow * (1.0 - vBio));
+  vec3 c = vBio > 0.5 ? vec3(0.55, 0.95, 0.90) : mix(vec3(0.85, 0.88, 0.82), vec3(0.6, 1.0, 0.95), clamp(vLit, 0.0, 1.0));
+  gl_FragColor = vec4(c, a * clamp(vAlpha, 0.0, 1.5) * uVis);
 }`;
 
 export function start(canvas, state) {
   const small = Math.min(innerWidth, innerHeight) < 700;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
-  const scale = small ? 0.7 : 1;
+  // phones render the water at reduced resolution and frame rate; it is soft, blurry water anyway
+  const scale = small ? 0.55 : 0.85;
   const dpr = () => Math.min(devicePixelRatio || 1, 1.5) * scale;
   renderer.setPixelRatio(dpr());
   renderer.autoClear = false;
 
-  // background quad
   const bgScene = new THREE.Scene(), bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const uniforms = { uTime: { value: 0 }, uAbove: { value: 1 }, uDepth: { value: 0 }, uWarm: { value: 0 }, uHz: { value: -0.72 }, uRes: { value: new THREE.Vector2(1, 1) } };
+  const uniforms = {
+    uTime: { value: 0 }, uAbove: { value: 1 }, uDepth: { value: 0 }, uWarm: { value: 0 }, uHz: { value: -0.8 },
+    uRes: { value: new THREE.Vector2(1, 1) }, uPtr: { value: new THREE.Vector2(0.5, 0.5) }, uPa: { value: 0 },
+    uPing: { value: new THREE.Vector2(0.5, 0.5) }, uPingT: { value: -100 },
+  };
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: FRAG, depthTest: false, depthWrite: false }));
   bgScene.add(bg);
 
-  // marine snow and a few bioluminescent specks
-  const N = small ? 450 : 1100;
+  const N = small ? 380 : 1000;
   const pos = new Float32Array(N * 3), bio = new Float32Array(N), seed = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     pos[i * 3] = (Math.random() - 0.5) * 34; pos[i * 3 + 1] = (Math.random() - 0.5) * 30; pos[i * 3 + 2] = -2 - Math.random() * 30;
-    bio[i] = Math.random() < 0.07 ? 1 : 0; seed[i] = Math.random();
+    bio[i] = Math.random() < 0.09 ? 1 : 0; seed[i] = Math.random();
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('aBio', new THREE.BufferAttribute(bio, 1));
   g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
-  const pu = { uTime: { value: 0 }, uDrift: { value: 0 }, uPx: { value: dpr() }, uDepth: { value: 0 }, uVis: { value: 0 } };
+  const pu = {
+    uTime: { value: 0 }, uDrift: { value: 0 }, uPx: { value: dpr() }, uDepth: { value: 0 }, uVis: { value: 0 }, uShallow: { value: 0 },
+    uPing: uniforms.uPing, uPingT: uniforms.uPingT, uPtr: uniforms.uPtr, uPa: uniforms.uPa, uAspect: { value: new THREE.Vector2(1, 1) },
+  };
   const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: pu, vertexShader: P_VERT, fragmentShader: P_FRAG,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   const pScene = new THREE.Scene(), pCam = new THREE.PerspectiveCamera(55, 1, 0.1, 60);
@@ -142,24 +277,38 @@ export function start(canvas, state) {
   function resize() {
     const w = innerWidth, h = innerHeight;
     renderer.setPixelRatio(dpr()); renderer.setSize(w, h, false);
-    uniforms.uRes.value.set(w, h); uniforms.uHz.value = w < h ? -0.84 : -0.72; pCam.aspect = w / h; pCam.updateProjectionMatrix(); pu.uPx.value = dpr();
+    uniforms.uRes.value.set(w, h); uniforms.uHz.value = w < h ? -0.86 : -0.8;
+    pCam.aspect = w / h; pCam.updateProjectionMatrix(); pu.uPx.value = dpr(); pu.uAspect.value.set(w / h, 1);
   }
   resize(); addEventListener('resize', resize);
 
-  // smooth the scroll-driven values so the water eases rather than jumps
-  const s = { above: state.above, depth: state.depth, warm: state.warm };
+  // Sonar ping: any click or tap on the water itself (not on text, links or controls) while below the surface.
+  let clock = 0;
+  addEventListener('click', e => {
+    if (state.above > 0.5) return;
+    if (e.target.closest('a,button,input,select,textarea,summary,details,figure,table,svg,video,iframe,.chart,.creds')) return;
+    uniforms.uPing.value.set(e.clientX / innerWidth, 1 - e.clientY / innerHeight);
+    uniforms.uPingT.value = clock;
+  }, { passive: true });
+  state.ping = (x = 0.5, y = 0.45) => { uniforms.uPing.value.set(x, y); uniforms.uPingT.value = clock; };
+
+  const s = { above: state.above, depth: state.depth, warm: state.warm, pa: 0, px: 0.5, py: 0.5 };
   let t0 = performance.now(), last = 0, raf = 0, drift = 0;
-  const minFrame = small ? 1000 / 32 : 0;
+  const minFrame = small ? 1000 / 30 : 0;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (now - last < minFrame) return;
     const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
     const k = 1 - Math.pow(0.0015, dt);
     s.above += (state.above - s.above) * k; s.depth += (state.depth - s.depth) * k; s.warm += (state.warm - s.warm) * k;
-    drift += state.speed * dt * 6;
-    const t = (now - t0) / 1000;
-    uniforms.uTime.value = t; uniforms.uAbove.value = s.above; uniforms.uDepth.value = s.depth; uniforms.uWarm.value = s.warm;
-    pu.uTime.value = t; pu.uDrift.value = s.depth * 60 + drift; pu.uDepth.value = s.depth; pu.uVis.value = 1 - s.above;
+    s.px += ((state.px ?? 0.5) - s.px) * k * 0.6; s.py += ((state.py ?? 0.5) - s.py) * k * 0.6;
+    s.pa += ((state.pa || 0) - s.pa) * k * 0.3; if (state.pa) state.pa *= 0.985;   // the light fades when the cursor rests
+    drift += (state.speed || 0) * dt * 6;
+    clock = (now - t0) / 1000;
+    uniforms.uTime.value = clock; uniforms.uAbove.value = s.above; uniforms.uDepth.value = s.depth; uniforms.uWarm.value = s.warm;
+    uniforms.uPtr.value.set(s.px, s.py); uniforms.uPa.value = s.pa;
+    pu.uTime.value = clock; pu.uDrift.value = s.depth * 60 + drift; pu.uDepth.value = s.depth; pu.uVis.value = 1 - s.above;
+    pu.uShallow.value = Math.max(0, 1 - s.depth / 0.2) * (1 - s.warm);
     renderer.clear(); renderer.render(bgScene, bgCam);
     if (s.above < 0.98) renderer.render(pScene, pCam);
   }
