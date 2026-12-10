@@ -96,21 +96,97 @@ if (filters) {
   });
 }
 
-// Headings unmask once as they arrive (the only scroll-triggered text motion)
-function headings() {
+// Pointer: the deep water answers a moving cursor with a little light (fine pointers only).
+state.px = 0.5; state.py = 0.5; state.pa = 0;
+if (matchMedia('(pointer: fine)').matches && !reduced) {
+  addEventListener('pointermove', e => { state.px = e.clientX / innerWidth; state.py = 1 - e.clientY / innerHeight; state.pa = 1; }, { passive: true });
+}
+
+// Demo video: plays only while on screen, never with reduced motion; a button gives control either way.
+document.querySelectorAll('.demo').forEach(fig => {
+  const v = fig.querySelector('video'), b = fig.querySelector('.demo-toggle');
+  if (!v || !b) return;
+  let userPaused = false;
+  const sync = () => { const on = !v.paused; b.textContent = on ? 'Pause demo' : 'Play demo'; b.setAttribute('aria-pressed', String(on)); };
+  v.addEventListener('play', sync); v.addEventListener('pause', sync);
+  b.addEventListener('click', () => { if (v.paused) { userPaused = false; v.play(); } else { userPaused = true; v.pause(); } });
+  if (!reduced && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([en]) => {
+      if (en.isIntersecting && !userPaused) v.play().catch(() => {}); else if (!en.isIntersecting) v.pause();
+    }, { threshold: 0.35 }).observe(v);
+  }
+});
+
+// YouTube: a link until clicked, then a privacy-enhanced player (no third-party load before intent).
+document.querySelectorAll('.yt[data-yt]').forEach(box => {
+  const a = box.querySelector('a');
+  a.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    const f = document.createElement('iframe');
+    f.src = `https://www.youtube-nocookie.com/embed/${box.dataset.yt}?autoplay=1&rel=0`;
+    f.title = 'FlightGuard AI demo video';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.loading = 'lazy';
+    box.replaceChildren(f); f.focus();
+  });
+});
+
+// Split display headings into masked words; screen readers get the original text from a hidden copy.
+function split(el) {
+  const text = el.textContent.replace(/\s+/g, ' ').trim();
+  const words = text.split(' ').map(w => `<span class="wm"><span class="w">${w}</span></span>`).join(' ');
+  el.innerHTML = `<span class="sr-only">${text}</span><span aria-hidden="true">${words}</span>`;
+}
+
+// Choreography: one grammar for the whole page. Headings surface from below, the log line fills
+// with depth, charts draw their own data in. Everything is already in its final state in the HTML.
+function choreograph() {
   const { gsap, ScrollTrigger } = window;
   if (!gsap || !ScrollTrigger || reduced) return;
   gsap.registerPlugin(ScrollTrigger);
-  gsap.utils.toArray('[data-unmask]').forEach((el, i) => {
-    if (i === 0) { // hero name: on load
-      gsap.from(el, { clipPath: 'inset(0 0 100% 0)', y: 24, duration: 1.1, ease: 'expo.out', delay: 0.1 });
-      return;
-    }
-    gsap.from(el, { clipPath: 'inset(0 0 100% 0)', y: 28, duration: 1, ease: 'expo.out',
-      scrollTrigger: { trigger: el, start: 'top 88%', once: true } });
+  const ease = 'expo.out';
+
+  // hero name on load (split by line so the italic keeps its indent)
+  document.querySelectorAll('#hero-name [data-split]').forEach(split);
+  gsap.from('#hero-name .w', { yPercent: 108, duration: 1.4, ease, stagger: 0.09, delay: 0.15 });
+  gsap.from(['.surface .fix', '.surface-side', '.creds', '.dive'], { autoAlpha: 0, y: 16, duration: 1, ease, stagger: 0.08, delay: 0.55 });
+  // the name drifts up a little slower than the page as you leave the surface
+  gsap.to('#hero-name', { yPercent: -18, ease: 'none', scrollTrigger: { trigger: '.surface', start: 'top top', end: 'bottom top', scrub: true } });
+
+  document.querySelectorAll('.zhead h2[data-split], .horizon h2[data-split]').forEach(h => {
+    split(h);
+    gsap.from(h.querySelectorAll('.w'), { yPercent: 108, duration: 1.2, ease, stagger: 0.07,
+      scrollTrigger: { trigger: h, start: 'top 86%', once: true } });
+    const sub = h.nextElementSibling;
+    if (sub) gsap.from(sub, { autoAlpha: 0, y: 18, duration: 1, ease, delay: 0.2, scrollTrigger: { trigger: h, start: 'top 86%', once: true } });
   });
+
+  // dive log: the line fills as you read down it; each stop arrives once
+  const fill = document.querySelector('[data-log-fill]');
+  if (fill) gsap.fromTo(fill, { scaleY: 0 }, { scaleY: 1, ease: 'none', scrollTrigger: { trigger: '.log', start: 'top 70%', end: 'bottom 70%', scrub: 0.6 } });
+  gsap.utils.toArray('.stop').forEach(st => gsap.from(st, { autoAlpha: 0, y: 26, duration: 0.9, ease, scrollTrigger: { trigger: st, start: 'top 88%', once: true } }));
+
+  // spreads and studies settle in
+  gsap.utils.toArray('.spread-copy, .spread-media, .mini, .study, .pl').forEach(el =>
+    gsap.from(el, { autoAlpha: 0, y: 34, duration: 1.1, ease, scrollTrigger: { trigger: el, start: 'top 90%', once: true } }));
+  gsap.from('.giant', { xPercent: -6, autoAlpha: 0, duration: 1.6, ease, scrollTrigger: { trigger: '.cyber', start: 'top 80%', once: true } });
+
+  // charts draw their own data
+  gsap.utils.toArray('.chart').forEach(ch => {
+    const st = { trigger: ch, start: 'top 85%', once: true };
+    const grow = ch.querySelectorAll('[data-grow]'), rise = ch.querySelectorAll('[data-rise]'), dots = ch.querySelectorAll('circle.dot:not(.big)'), pop = ch.querySelectorAll('[data-pop]');
+    if (grow.length) gsap.from(grow, { scaleX: 0, transformOrigin: '0% 50%', duration: 1.3, ease, stagger: 0.12, scrollTrigger: st });
+    if (rise.length) gsap.from(rise, { scaleY: 0, transformOrigin: '50% 100%', duration: 1.2, ease, stagger: 0.1, scrollTrigger: st });
+    if (dots.length) gsap.from(dots, { autoAlpha: 0, duration: 0.5, ease: 'power1.out', stagger: { amount: 0.9, from: 'random' }, scrollTrigger: st });
+    if (pop.length) gsap.from(pop, { scale: 0, transformOrigin: '50% 50%', duration: 0.9, ease: 'back.out(2)', delay: 0.3, scrollTrigger: st });
+  });
+  const rng = document.querySelector('[data-grow-x]');
+  if (rng) gsap.from(rng, { scaleX: 0, duration: 1.4, ease, scrollTrigger: { trigger: rng, start: 'top 90%', once: true } });
+
+  addEventListener('load', () => ScrollTrigger.refresh());
 }
-if (window.gsap) headings(); else addEventListener('load', headings);
+if (window.gsap) choreograph(); else addEventListener('load', choreograph);
 
 // The descent scene: loaded after first paint, only where it can run well.
 function canRunWebGL() {
