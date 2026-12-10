@@ -47,6 +47,13 @@ function update() {
   lastY = y; lastT = now;
 
   root.style.setProperty('--depth', state.depth.toFixed(3));
+  // offer the sonar ping once the water is dark enough to show it, until the visitor has tried it
+  // shown once for a few seconds, so it never sits over the reading for long
+  if (!state.hintAt && state.webgl && !state.pinged && state.depth > 0.5 && state.depth < 0.97) {
+    state.hintAt = now;
+    body.classList.add('ping-on');
+    setTimeout(() => body.classList.remove('ping-on'), 5000);
+  }
   const onSky = state.above > 0.5;
   body.classList.toggle('on-sky', onSky);
   water.classList.toggle('at-surface', onSky);
@@ -209,7 +216,7 @@ function canRunWebGL() {
 const canvas = document.getElementById('descent');
 function startScene() {
   if (!canvas || !canRunWebGL()) return;
-  import('./descent.js').then(m => m.start(canvas, state)).catch(() => { /* CSS water remains */ });
+  import('./descent.js').then(m => { m.start(canvas, state); state.webgl = true; }).catch(() => { /* CSS water remains */ });
 }
 const idle = window.requestIdleCallback || (fn => setTimeout(fn, 300));
 if (document.readyState === 'complete') idle(startScene); else addEventListener('load', () => idle(startScene));

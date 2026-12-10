@@ -289,6 +289,7 @@ export function start(canvas, state) {
     if (e.target.closest('a,button,input,select,textarea,summary,details,figure,table,svg,video,iframe,.chart,.creds')) return;
     uniforms.uPing.value.set(e.clientX / innerWidth, 1 - e.clientY / innerHeight);
     uniforms.uPingT.value = clock;
+    state.pinged = true; document.body.classList.remove('ping-on');
   }, { passive: true });
   state.ping = (x = 0.5, y = 0.45) => { uniforms.uPing.value.set(x, y); uniforms.uPingT.value = clock; };
 
