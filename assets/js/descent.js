@@ -12,6 +12,7 @@
 // Signature interaction: click or tap anywhere in the water to send a sonar ping. It rings outward,
 // lights up the particles it passes and, in the deep, wakes the bioluminescence.
 import * as THREE from '../vendor/three/three.module.min.js';
+import { createMarine } from './marine.js';
 
 const FRAG = /* glsl */`
 precision highp float;
@@ -70,9 +71,10 @@ float ridge(float x, float seed, float f){ return fbm(vec2(x*f + seed, seed*1.7)
 
 vec3 underwater(vec2 uv, vec2 suv){
   float d = uDepth, t = uTime;
-  float wS = 1.0 - smoothstep(0.15, 0.27, d);                          // sunlit
-  float wT = smoothstep(0.15, 0.27, d) * (1.0 - smoothstep(0.44, 0.56, d)); // twilight
-  float wM = smoothstep(0.44, 0.56, d) * (1.0 - smoothstep(0.90, 0.975, d)); // midnight
+  // kept in step with biomes() in marine.js
+  float wS = 1.0 - smoothstep(0.28, 0.42, d);                          // sunlit, through the first half of the Exploration
+  float wT = smoothstep(0.28, 0.42, d) * (1.0 - smoothstep(0.50, 0.60, d)); // twilight
+  float wM = smoothstep(0.50, 0.60, d) * (1.0 - smoothstep(0.90, 0.975, d)); // midnight
   float wA = smoothstep(0.90, 0.975, d);                               // abyss
   float lift = uWarm;                                                  // ascent brings the light back
 
@@ -97,7 +99,7 @@ vec3 underwater(vec2 uv, vec2 suv){
 
   // sunlit: a reef shelf with caustics; it falls away below as you sink
   if (wS > 0.01){
-    float drop = d / 0.22;                               // 0 at the surface, 1 at 200 m
+    float drop = d / 0.40;                               // the reef falls away through the Exploration
     float floorY = -0.30 - drop*1.05 - uv.x*0.10 + (fbm(vec2(uv.x*1.3, 2.0)) - 0.5)*0.45;
     float onFloor = smoothstep(floorY + 0.015, floorY - 0.015, uv.y);
     if (onFloor > 0.0){
@@ -111,6 +113,18 @@ vec3 underwater(vec2 uv, vec2 suv){
       sand += vec3(0.75, 1.0, 0.9) * caustic(fp*1.1, t) * (0.75 - rock*0.4) * far;
       sand = mix(sand, cS*1.05, clamp((1.0 - far)*0.75 + drop*0.5, 0.0, 1.0));      // haze with distance
       col = mix(col, sand, onFloor * wS);
+    }
+    // coral heads and lacy sea fans along the shelf edge, softened by distance and the loss of red light
+    float coralTop = floorY + (0.11*pow(fbm3(vec2(uv.x*4.5, 1.0)), 1.4) + 0.07*pow(abs(sin(uv.x*7.0 + fbm3(vec2(uv.x*2.5, 5.0))*5.0)), 6.0)) * (1.0 - drop*0.5);
+    if (uv.y < coralTop + 0.01 && uv.y > floorY - 0.02){
+      float band = max(coralTop - floorY, 0.001);
+      float lace = smoothstep(0.42, 0.60, fbm3(vec2(uv.x*30.0, uv.y*20.0 - uv.x*4.0)));
+      float k = smoothstep(coralTop + 0.006, coralTop - 0.006, uv.y) * mix(lace, 1.0, smoothstep(coralTop - band*0.2, floorY, uv.y));
+      vec3 cc = mix(vec3(0.46, 0.26, 0.26), vec3(0.48, 0.40, 0.22), fbm3(vec2(uv.x*3.5, 3.0)));
+      cc = mix(cc, vec3(0.10, 0.26, 0.27), 0.55);
+      cc *= 0.55 + 0.35*caustic(uv*vec2(5.0, 7.0), t) + 0.35*smoothstep(floorY, coralTop, uv.y);
+      cc = mix(cc, cS*1.05, clamp(drop*0.55, 0.0, 0.8));
+      col = mix(col, cc, k * wS * 0.92);
     }
   }
 
@@ -271,7 +285,7 @@ export function start(canvas, state) {
   };
   const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: pu, vertexShader: P_VERT, fragmentShader: P_FRAG,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  const pScene = new THREE.Scene(), pCam = new THREE.PerspectiveCamera(55, 1, 0.1, 60);
+  const pScene = new THREE.Scene(), pCam = new THREE.PerspectiveCamera(55, 1, 0.1, 160);
   pScene.add(pts);
 
   function resize() {
@@ -282,6 +296,15 @@ export function start(canvas, state) {
   }
   resize(); addEventListener('resize', resize);
 
+  // Marine life. Quality tier from the device, then a frame-time governor steps it down if frames run long.
+  const q = /[?&]tier=(high|mid|low)\b/.exec(location.search);
+  const modest = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  let tier = q ? q[1] : small || modest ? 'mid' : 'high';
+  const marine = createMarine(renderer, pCam, state, tier);
+  if (tier === 'low') marine.setTier('low');
+  const gov = { ema: 0, n: 0, pinned: !!q };
+  const ocean = window.__ocean = { tier, fps: 0, stats: marine.stats, runs: marine.runs };
+
   // Sonar ping: any click or tap on the water itself (not on text, links or controls) while below the surface.
   let clock = 0;
   addEventListener('click', e => {
@@ -289,9 +312,10 @@ export function start(canvas, state) {
     if (e.target.closest('a,button,input,select,textarea,summary,details,figure,table,svg,video,iframe,.chart,.creds')) return;
     uniforms.uPing.value.set(e.clientX / innerWidth, 1 - e.clientY / innerHeight);
     uniforms.uPingT.value = clock;
+    marine.ping(e.clientX / innerWidth, 1 - e.clientY / innerHeight, clock);
     state.pinged = true; document.body.classList.remove('ping-on');
   }, { passive: true });
-  state.ping = (x = 0.5, y = 0.45) => { uniforms.uPing.value.set(x, y); uniforms.uPingT.value = clock; };
+  state.ping = (x = 0.5, y = 0.45) => { uniforms.uPing.value.set(x, y); uniforms.uPingT.value = clock; marine.ping(x, y, clock); };
 
   const s = { above: state.above, depth: state.depth, warm: state.warm, pa: 0, px: 0.5, py: 0.5 };
   let t0 = performance.now(), last = 0, raf = 0, drift = 0;
@@ -310,8 +334,19 @@ export function start(canvas, state) {
     uniforms.uPtr.value.set(s.px, s.py); uniforms.uPa.value = s.pa;
     pu.uTime.value = clock; pu.uDrift.value = s.depth * 60 + drift; pu.uDepth.value = s.depth; pu.uVis.value = 1 - s.above;
     pu.uShallow.value = Math.max(0, 1 - s.depth / 0.2) * (1 - s.warm);
+    if (s.above < 0.98) marine.update(dt, clock, s);
     renderer.clear(); renderer.render(bgScene, bgCam);
-    if (s.above < 0.98) renderer.render(pScene, pCam);
+    if (s.above < 0.98) { marine.render(); renderer.render(pScene, pCam); }
+    // governor: if frames run well over budget for a couple of seconds, shed fish and resolution
+    if (dt > 0 && clock > 3) {
+      gov.ema += (dt - gov.ema) * 0.05; gov.n++;
+      ocean.fps = Math.round(1 / Math.max(gov.ema, 1e-3));
+      const budget = (minFrame || 16.7) / 1000;
+      if (!gov.pinned && gov.n > 120 && gov.ema > budget * 1.7 && tier !== 'low') {
+        tier = tier === 'high' ? 'mid' : 'low'; ocean.tier = tier; marine.setTier(tier); gov.n = 0;
+        renderer.setPixelRatio(renderer.getPixelRatio() * 0.8);
+      }
+    }
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) cancelAnimationFrame(raf); else { last = 0; raf = requestAnimationFrame(frame); }

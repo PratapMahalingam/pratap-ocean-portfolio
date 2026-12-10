@@ -485,3 +485,18 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
   .chart figcaption,.src{font-size:.86rem}
   .surface .roles{font-size:.86rem}
 }
+
+/* marine life without WebGL: SVG schools moved by transforms only; still under reduced motion */
+.lite-life{position:absolute;inset:0;overflow:hidden;opacity:calc(1 - var(--depth)*.55);transition:opacity .6s}
+.water.at-surface .lite-life{opacity:0}
+.lite-school{position:absolute;width:min(46vw,420px);height:auto;left:0;will-change:transform}
+.lite-school.a{top:22%;animation:lite-swim 48s linear infinite}
+.lite-school.b{top:62%;width:min(30vw,260px);opacity:.55;filter:saturate(.7);animation:lite-swim-back 64s linear infinite;animation-delay:-24s}
+.lite-school.b g{transform-box:fill-box}
+@keyframes lite-swim{from{transform:translate3d(-50vw,0,0)}50%{transform:translate3d(45vw,4vh,0)}to{transform:translate3d(110vw,0,0)}}
+@keyframes lite-swim-back{from{transform:translate3d(110vw,0,0) scaleX(-1)}50%{transform:translate3d(30vw,-3vh,0) scaleX(-1)}to{transform:translate3d(-50vw,0,0) scaleX(-1)}}
+@media (prefers-reduced-motion:reduce){
+  .lite-school{animation:none!important}
+  .lite-school.a{left:auto;right:-6vw;top:18%}
+  .lite-school.b{left:-4vw;top:70%;transform:scaleX(-1)}
+}

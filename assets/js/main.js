@@ -214,9 +214,29 @@ function canRunWebGL() {
   } catch { return false; }
 }
 const canvas = document.getElementById('descent');
+// Without WebGL (no GPU, data saver, low memory) the ocean still has life: two schools of fish drawn as SVG,
+// moved only with CSS transforms. With reduced motion they hold still at the edge of the view.
+function liteLife() {
+  const water = document.querySelector('.water');
+  if (!water || water.querySelector('.lite-life')) return;
+  const fish = 'M40 10C33 2.5 17 1.5 10 8L2 2.5 4.5 10 2 17.5 10 12C17 18.5 33 17.5 40 10Z';
+  const school = (n, seed) => {
+    let r = seed, out = '';
+    const rand = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < n; i++) {
+      const x = rand() * 260, y = rand() * 90, k = 0.7 + rand() * 0.5;
+      out += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(2)})"><path d="${fish}" fill="url(#lf-b)"/><circle cx="33" cy="8.5" r="1.3" fill="#061826"/></g>`;
+    }
+    return out;
+  };
+  water.insertAdjacentHTML('beforeend', `<div class="lite-life">
+    <svg class="lite-school a" viewBox="0 0 300 110" aria-hidden="true"><defs><linearGradient id="lf-b" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123b8c"/><stop offset=".55" stop-color="#2f74d6"/><stop offset="1" stop-color="#b9d0e2"/></linearGradient></defs>${school(13, 7)}</svg>
+    <svg class="lite-school b" viewBox="0 0 300 110" aria-hidden="true">${school(9, 31)}</svg></div>`);
+}
 function startScene() {
-  if (!canvas || !canRunWebGL()) return;
-  import('./descent.js').then(m => { m.start(canvas, state); state.webgl = true; }).catch(() => { /* CSS water remains */ });
+  if (!canvas || !canRunWebGL()) { liteLife(); return; }
+  import('./descent.js').then(m => { m.start(canvas, state); state.webgl = true; }).catch(liteLife);
 }
 const idle = window.requestIdleCallback || (fn => setTimeout(fn, 300));
 if (document.readyState === 'complete') idle(startScene); else addEventListener('load', () => idle(startScene));
