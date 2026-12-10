@@ -184,34 +184,34 @@ void main(){
   gl_FragColor = vec4(fogged(c, vW), uVis * smoothstep(1.0, 0.85, vY));
 }`;
 
-/* ---------------------------------------------------------------- open water for the schools */
+/* ---------------------------------------------------------------- swimming corridors */
 
-// The view is divided into cells; a cell is taken if reading text covers it. Schools head for the most open
-// stretch of water and wander between open areas, so they choreograph around the content instead of being
-// pushed out of it fish by fish (which made them stack into columns).
-const GX = 14, GY = 9;
-function openScores(rects) {
-  const occ = new Uint8Array(GX * GY), sc = new Float32Array(GX * GY);
-  const cw = 2 / GX, ch = 2 / GY;
+// The view is divided into cells; a cell is taken if reading text, a chart or a control covers it (or the header band).
+// From the free cells the largest empty rectangles are found: these are the corridors. A school is held inside one
+// corridor (a single containment, never pushed fish by fish out of each block of text, which stacked them into columns),
+// keeps it while it stays open, and moves to another when the page scrolls it shut.
+const GX = 16, GY = 12;
+function corridors(rects, aspect) {
+  const occ = new Uint8Array(GX * GY), cw = 2 / GX, ch = 2 / GY;
   for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
     const x0 = -1 + i * cw, x1 = x0 + cw, y0 = -1 + j * ch, y1 = y0 + ch;
-    let o = y1 > 0.86 || y0 < -0.94 ? 1 : 0;                       // the header band and the very bottom
+    let o = y1 > 0.88 ? 1 : 0;
     for (let r = 0; r < rects.length && !o; r += 4) if (rects[r] < x1 && rects[r + 1] > x0 && rects[r + 2] < y1 && rects[r + 3] > y0) o = 1;
     occ[j * GX + i] = o;
   }
-  for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
-    if (occ[j * GX + i]) continue;
-    let s = 0;
-    for (let dj = -1; dj <= 1; dj++) for (let di = -2; di <= 2; di++) {
-      const a = i + di, b = j + dj;
-      if (a < 0 || b < 0 || a >= GX || b >= GY) continue;
-      if (!occ[b * GX + a]) s += dj === 0 && di === 0 ? 2 : 1;
-    }
-    sc[j * GX + i] = s;
+  const S = new Int16Array((GX + 1) * (GY + 1));                 // prefix sums: any rectangle's emptiness in O(1)
+  for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++)
+    S[(j + 1) * (GX + 1) + i + 1] = occ[j * GX + i] + S[j * (GX + 1) + i + 1] + S[(j + 1) * (GX + 1) + i] - S[j * (GX + 1) + i];
+  const taken = (i0, j0, i1, j1) => S[j1 * (GX + 1) + i1] - S[j0 * (GX + 1) + i1] - S[j1 * (GX + 1) + i0] + S[j0 * (GX + 1) + i0];
+  const out = [];
+  for (let j0 = 0; j0 < GY; j0++) for (let j1 = j0 + 2; j1 <= GY; j1++) for (let i0 = 0; i0 < GX; i0++) for (let i1 = i0 + 2; i1 <= GX; i1++) {
+    if (taken(i0, j0, i1, j1)) break;                              // widening further only adds taken cells
+    const w = (i1 - i0) * cw * aspect, h = (j1 - j0) * ch;          // in screen proportions
+    out.push({ x0: -1 + i0 * cw, x1: -1 + i1 * cw, y0: -1 + j0 * ch, y1: -1 + j1 * ch, area: w * Math.min(h, w * 0.9) });
   }
-  return sc;
+  out.sort((a, b) => b.area - a.area);
+  return { list: out.slice(0, 12), free: (r) => { const i0 = Math.round((r.x0 + 1) / cw), i1 = Math.round((r.x1 + 1) / cw), j0 = Math.round((r.y0 + 1) / ch), j1 = Math.round((r.y1 + 1) / ch); return !taken(i0, j0, i1, j1); } };
 }
-const cellNDC = k => [-1 + ((k % GX) + 0.5) * 2 / GX, -1 + (Math.floor(k / GX) + 0.5) * 2 / GY];
 
 /* ---------------------------------------------------------------- the flock */
 
@@ -233,24 +233,26 @@ class School {
     mesh.geometry.setAttribute('aState', this.state);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
-    this.goal = [0, 0, (o.z0 + o.z1) / 2]; this.target = [0, 0]; this.cell = -1; this.hold = 0; this.dash = 0;
+    this.goal = [0, 0, (o.z0 + o.z1) / 2]; this.lane = null; this.box = null; this.hold = 0; this.dash = 0;
   }
   setCount(n) { this.n = Math.min(this.max, n); this.mesh.count = this.n; }
-  // choose where in the open water to go: stay while it is open, move on now and then, cross on a zone change
-  pickGoal(dt, scores, cross) {
+  // hold a corridor while it stays open and roomy; on a zone change or when it closes, take another, preferably far off
+  pickLane(dt, cor, cross, avoid) {
     this.hold -= dt;
-    let best = 0; for (let k = 0; k < scores.length; k++) best = Math.max(best, scores[k]);
-    const cur = this.cell >= 0 ? scores[this.cell] : 0;
-    if (best === 0) { this.target = [Math.sign(this.target[0] || 1) * 0.82, 0.1]; this.cell = -1; return; }
-    if (cross || this.hold <= 0 || cur < best * 0.55) {
-      const cand = [];
-      for (let k = 0; k < scores.length; k++) if (scores[k] >= best * 0.75) cand.push(k);
-      let pick = cand[Math.floor(Math.random() * cand.length)];
-      if (cross || this.hold <= 0) {                             // prefer somewhere well away: the school crosses the view
-        let far = -1; for (const k of cand) { const [x, y] = cellNDC(k); const d = Math.hypot(x - this.target[0], y - this.target[1]); if (d > far) { far = d; pick = k; } }
-      }
-      this.cell = pick; this.target = cellNDC(pick); this.hold = rnd(9, 16);
+    const best = cor.list[0];
+    if (!best) { this.lane = null; return; }
+    const ok = this.lane && cor.free(this.lane) && this.lane.area >= best.area * 0.45;
+    if (ok && !cross && this.hold > 0) return;
+    let pick = best, far = -1;
+    const cx = this.lane ? (this.lane.x0 + this.lane.x1) / 2 : 0, cy = this.lane ? (this.lane.y0 + this.lane.y1) / 2 : 0;
+    for (const r of cor.list) {
+      if (r.area < best.area * 0.6) break;
+      if (avoid && r.x0 < avoid.x1 && r.x1 > avoid.x0 && r.y0 < avoid.y1 && r.y1 > avoid.y0) continue;   // another school is there
+      const d = (cross || !ok) && this.lane ? Math.hypot((r.x0 + r.x1) / 2 - cx, (r.y0 + r.y1) / 2 - cy) : r.area;
+      if (d > far) { far = d; pick = r; }
     }
+    if (this.lane && pick !== this.lane) this.dash = Math.max(this.dash, 0.7);   // move briskly to new open water
+    this.lane = pick; this.hold = rnd(10, 18); this.t0 = rnd(0, 6.28);
   }
   step(dt, ctx) {
     const { pos, vel, dir, n, o } = this;
@@ -258,8 +260,12 @@ class School {
     const R2 = (o.neigh * tight) ** 2, S2 = (o.sep * tight) ** 2;
     // ease the goal toward the chosen open water
     const zc = this.goal[2], hh0 = -zc * TAN, hw0 = hh0 * ar;
-    const gx = this.target[0] * hw0 * (ar < 1 ? 0.55 : 0.92), gy = this.target[1] * hh0 * 0.9, k = Math.min(1, dt * (0.35 + this.dash));
+    const L = this.lane || { x0: 0.6, x1: 1.0, y0: -0.6, y1: 0.4 };   // no corridor at all: the right-hand margin, faded
+    this.t0 = (this.t0 || 0) + dt * 0.12;                          // wander along the corridor's length
+    const lx = (L.x0 + L.x1) / 2 + (L.x1 - L.x0) * 0.28 * Math.sin(this.t0), ly = (L.y0 + L.y1) / 2 + (L.y1 - L.y0) * 0.22 * Math.sin(this.t0 * 1.7);
+    const gx = lx * hw0, gy = ly * hh0, k = Math.min(1, dt * (0.4 + this.dash));
     this.goal[0] += (gx - this.goal[0]) * k; this.goal[1] += (gy - this.goal[1]) * k;
+    this.box = L;
     for (let i = 0; i < n; i++) {
       const ix = i * 3, px = pos[ix], py = pos[ix + 1], pz = pos[ix + 2];
       let cx = 0, cy = 0, cz = 0, ax = 0, ay = 0, az = 0, sx = 0, sy = 0, sz = 0, c = 0;
@@ -285,6 +291,11 @@ class School {
       if (py > hh * 0.8) fy -= (py - hh * 0.8) * 2; if (py < -hh * 0.9) fy -= (py + hh * 0.9) * 2;
       if (pz > o.z0) fz -= (pz - o.z0) * 2; if (pz < o.z1) fz -= (pz - o.z1) * 2;
       const nx = px / hw, ny = py / hh;
+      { // stay inside the corridor: one soft wall all round it
+        const B = this.box, m = 0.04, kx = 3.2 * hw, ky = 3.2 * hh;
+        if (nx < B.x0 + m) fx += (B.x0 + m - nx) * kx; else if (nx > B.x1 - m) fx -= (nx - B.x1 + m) * kx;
+        if (ny < B.y0 + m) fy += (B.y0 + m - ny) * ky; else if (ny > B.y1 - m) fy -= (ny - B.y1 + m) * ky;
+      }
       // the cursor: a gentle pull from a distance, a smooth swerve away close up
       if (ctx.pa > 0.05) {
         const qx = ctx.cx * hw - px, qy = ctx.cy * hh - py, qd = Math.hypot(qx, qy) + 1e-3, near = o.size * 3;
@@ -381,19 +392,19 @@ export function createMarine(renderer, camera, state, tier) {
   // blue tangs: the signature school, in the sunlit water
   const tangVis = { value: 0 }, lanternVis = { value: 0 }, silverVis = { value: 0 };
   const tangSkin = paintFish(TANG, 'tang');
-  const tangGeo = fishGeometry(TANG, small ? 22 : 34, small ? 14 : 22);
+  const tangGeo = fishGeometry(TANG, small ? 20 : 28, small ? 12 : 16);
   const tangMat = fishMaterial(tangSkin, { vis: tangVis, key: 'tang', metalness: 0.1, env: 0.8 });
-  const nTang = small ? 40 : 80;
+  const nTang = small ? 24 : 40;   // fewer, finer fish: quality over numbers
   const blue = new School(new THREE.InstancedMesh(tangGeo, tangMat, nTang), nTang, { z0: -6.5, z1: small ? -12 : -15, size: small ? 0.27 : 0.32,
-    speed: 1.15, neigh: 1.5, sep: 0.62, coh: 0.75, ali: 1.4, sepW: 0.7, seek: 0.32, maxF: 2.2 });
+    speed: 1.15, neigh: 1.2, sep: 0.5, coh: 0.95, ali: 1.4, sepW: 0.7, seek: 0.32, maxF: 2.2 });
   // lanternfish: small, silver, with rows of light organs: the luminous school of the Deep
   const lanSkin = paintFish(LANTERN, 'lantern');
   const lanMat = fishMaterial(lanSkin, { vis: lanternVis, key: 'lantern', metalness: 0.55, env: 1.0, head: 0.66 });
-  const nLan = small ? 34 : 70;
-  const lantern = new School(new THREE.InstancedMesh(fishGeometry(LANTERN, small ? 18 : 26, small ? 12 : 16), lanMat, nLan), nLan,
-    { z0: -6.5, z1: small ? -11 : -14, size: small ? 0.2 : 0.23, speed: 1.0, neigh: 1.2, sep: 0.42, coh: 0.8, ali: 1.5, sepW: 0.6, seek: 0.34, maxF: 2.4 });
+  const nLan = small ? 22 : 40;
+  const lantern = new School(new THREE.InstancedMesh(fishGeometry(LANTERN, small ? 16 : 22, small ? 10 : 14), lanMat, nLan), nLan,
+    { z0: -6.5, z1: small ? -11 : -14, size: small ? 0.2 : 0.23, speed: 1.0, neigh: 1.0, sep: 0.38, coh: 0.95, ali: 1.5, sepW: 0.6, seek: 0.34, maxF: 2.4 });
   // silver school in the Exploration: the CC0 barramundi model where the device can afford it, else procedural
-  const nSil = small ? 0 : 36;
+  const nSil = small ? 0 : 18;
   let silver = null;
   scene.add(blue.mesh, lantern.mesh);
   if (nSil) {
@@ -457,9 +468,12 @@ export function createMarine(renderer, camera, state, tier) {
   for (let i = 0; i < nK; i++) kelpBase.push({ side: i % 2 ? 1 : -1, f: rnd(0.72, 1.05), z: rnd(-9, -26), h: rnd(5, 10), w: rnd(0.8, 1.4) });
   scene.add(kelp);
 
+  const maskCanvas = document.createElement('canvas'); maskCanvas.width = 96; maskCanvas.height = 60;
+  const maskCx = maskCanvas.getContext('2d'), readMask = new THREE.CanvasTexture(maskCanvas);
+  readMask.minFilter = readMask.magFilter = THREE.LinearFilter; readMask.generateMipmaps = false;
   /* reading rectangles, in normalised device coordinates */
   const SEL = 'main h1,main h2,main h3,main p,main dt,main dd,main li,main summary,main .big,main figure,main table,main .btn';
-  let els = [], rects = new Float32Array(0), scores = new Float32Array(GX * GY);
+  let els = [], rects = new Float32Array(0), cor = { list: [], free: () => false };
   const collect = () => { els = Array.from(document.querySelectorAll(SEL)); };
   collect(); addEventListener('load', collect);
   function measureRects() {
@@ -470,7 +484,14 @@ export function createMarine(renderer, camera, state, tier) {
       out.push((r.left - pad) / W * 2 - 1, (r.right + pad) / W * 2 - 1, 1 - (r.bottom + pad) / H * 2, 1 - (r.top - pad) / H * 2);
     }
     rects = Float32Array.from(out);
-    scores = openScores(rects);
+    // a soft reading mask for the background: text areas, blurred, so the photograph quietens under the words
+    const mx = maskCx; mx.clearRect(0, 0, 96, 60); mx.filter = 'blur(3px)'; mx.fillStyle = '#fff';
+    for (let r = 0; r < out.length; r += 4) {
+      const x0 = (out[r] + 1) / 2 * 96, x1 = (out[r + 1] + 1) / 2 * 96, y0 = (1 - out[r + 3]) / 2 * 60, y1 = (1 - out[r + 2]) / 2 * 60;
+      mx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    mx.filter = 'none'; readMask.needsUpdate = true;
+    cor = corridors(rects, innerWidth / innerHeight);
   }
 
   /* crossings for the big animals */
@@ -487,11 +508,11 @@ export function createMarine(renderer, camera, state, tier) {
 
   let lastScroll = scrollY, zoneIx = -1, rectTimer = 0;
   const ping = { x: 0, y: 0, t: -100 };
-  const api = { scene, blue, lantern, stats: {}, runs: { manta: mantaRun, turtle: turtleRun, whale: whaleRun }, inspect };
+  const api = { scene, blue, lantern, readMask, stats: {}, runs: { manta: mantaRun, turtle: turtleRun, whale: whaleRun }, inspect };
   api.ping = (x, y, clock) => { ping.x = x * 2 - 1; ping.y = y * 2 - 1; ping.t = clock; };
   api.setTier = t => {
-    if (t === 'low') { blue.setCount(24); lantern.setCount(20); if (silver) silver.setCount(0); kelp.count = Math.min(nK, 6); }
-    else if (t === 'mid') { blue.setCount(Math.min(blue.max, 44)); lantern.setCount(Math.min(lantern.max, 36)); if (silver) silver.setCount(18); }
+    if (t === 'low') { blue.setCount(16); lantern.setCount(14); if (silver) silver.setCount(0); kelp.count = Math.min(nK, 6); }
+    else if (t === 'mid') { blue.setCount(Math.min(blue.max, 28)); lantern.setCount(Math.min(lantern.max, 26)); if (silver) silver.setCount(12); }
   };
 
   const inspectView = (dt, clock, aspect) => {
@@ -544,18 +565,18 @@ export function createMarine(renderer, camera, state, tier) {
     // blue tangs: the sunlit water, and back again for the Horizon
     const bv = under * Math.max(ss(0.02, 0.06, d) * (1 - ss(0.40, 0.48, d)), warm);
     tangVis.value = bv; blue.mesh.visible = bv > 0.01;
-    if (blue.mesh.visible) { if (crossed) blue.dash = 1; blue.pickGoal(dt, scores, crossed); blue.step(dt, ctx); }
+    if (blue.mesh.visible) { if (crossed) blue.dash = 1; blue.pickLane(dt, cor, crossed); blue.step(dt, ctx); }
     // lanternfish: the Deep
     const lv = under * ss(0.46, 0.56, d) * (1 - ss(0.90, 0.96, d)) * (1 - warm);
     lanternVis.value = lv; lantern.mesh.visible = lv > 0.01;
     if (lantern.mesh.visible) {
       lanMat.emissiveIntensity = 1.4 + Math.max(0, 1 - (clock - ping.t) / 3) * 2;
-      if (crossed) lantern.dash = 1; lantern.pickGoal(dt, scores, crossed); lantern.step(dt, ctx);
+      if (crossed) lantern.dash = 1; lantern.pickLane(dt, cor, crossed); lantern.step(dt, ctx);
     }
     // silver school in the Exploration
     const sv = under * ss(0.18, 0.26, d) * (1 - ss(0.50, 0.58, d)) * (1 - warm);
     silverVis.value = sv;
-    if (silver) { silver.mesh.visible = sv > 0.01 && silver.n > 0; if (silver.mesh.visible) { silver.pickGoal(dt, scores, false); silver.goal[2] = -17; silver.step(dt, ctx); } }
+    if (silver) { silver.mesh.visible = sv > 0.01 && silver.n > 0; if (silver.mesh.visible) { silver.pickLane(dt, cor, false, blue.mesh.visible ? blue.lane : null); silver.goal[2] = -17; silver.step(dt, ctx); } }
 
     // manta: emerges from the haze below and glides up and over the viewer
     const mActive = under * ss(0.16, 0.24, d) * (1 - ss(0.52, 0.6, d)) * (1 - warm);
@@ -606,7 +627,7 @@ export function createMarine(renderer, camera, state, tier) {
       j.g.scale.setScalar(j.s);
     }
     // kelp: rooted below the shallows; it sinks out of view as the reef falls away
-    const kv = under * (1 - ss(0.16, 0.30, d)) * (1 - warm);
+    const kv = under * (1 - ss(0.16, 0.30, d)) * (1 - warm) * (state.plates ? 0 : 1);   // the photographed reef replaces the drawn kelp
     kelpVis.value = kv; kelp.visible = kv > 0.01;
     if (kelp.visible) {
       const m = new THREE.Matrix4();

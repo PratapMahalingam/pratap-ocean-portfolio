@@ -229,6 +229,7 @@ function liteLife() {
     }
     return out;
   };
+  water.insertAdjacentHTML('beforeend', '<div class="lite-reef" aria-hidden="true"></div>');   // the photographed reef, without WebGL
   water.insertAdjacentHTML('beforeend', `<div class="lite-life">
     <svg class="lite-school a" viewBox="0 0 300 110" aria-hidden="true"><defs><linearGradient id="lf-b" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#123b8c"/><stop offset=".55" stop-color="#2f74d6"/><stop offset="1" stop-color="#b9d0e2"/></linearGradient></defs>${school(13, 7)}</svg>

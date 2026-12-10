@@ -500,3 +500,12 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
   .lite-school.a{left:auto;right:-6vw;top:18%}
   .lite-school.b{left:-4vw;top:70%;transform:scaleX(-1)}
 }
+
+/* Without WebGL the reef photograph still sits in the shallows: it fades and sinks away with depth */
+.lite-reef{position:absolute;inset:-6% 0 -40%;background:url(assets/media/plates/reef-m.webp) center 70%/cover no-repeat;
+  opacity:clamp(0,calc(.5 - var(--depth)*1.5),.5);filter:saturate(.75) contrast(.85);
+  transform:translateY(calc(var(--depth)*-30%));mix-blend-mode:luminosity}
+@media (orientation:portrait){.lite-reef{background-image:url(assets/media/plates/reef-p.webp)}}
+@media (min-width:1400px) and (orientation:landscape){.lite-reef{background-image:url(assets/media/plates/reef-l.webp)}}
+@media (prefers-reduced-motion:reduce){.lite-reef{transform:none}}
+.water.at-surface .lite-reef{opacity:0}

@@ -18,6 +18,7 @@ const FRAG = /* glsl */`
 precision highp float;
 uniform float uTime, uAbove, uDepth, uWarm, uHz, uPa, uPingT;
 uniform vec2 uRes, uPtr, uPing;
+uniform sampler2D uPA, uPB, uRead; uniform vec2 uPAr; uniform float uPlates;   // photographic plates (shallow reef, open blue)
 varying vec2 vUv;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -97,8 +98,33 @@ vec3 underwater(vec2 uv, vec2 suv){
     col += vec3(0.7, 0.95, 0.9) * pow(sh, 3.5) * smoothstep(0.5, 1.0, uv.y) * 0.9 * max(wS*(1.0 - d*4.0), lift*0.5);
   }
 
-  // sunlit: a reef shelf with caustics; it falls away below as you sink
-  if (wS > 0.01){
+  // photographic plates: a real reef in the shallows and open water below it, graded into the water,
+  // softened with distance and lit by moving caustics; they slide up and away as the visitor sinks
+  if (uPlates > 0.5 && (wS + wT) > 0.01){
+    float sa = uRes.x / uRes.y, drop = clamp(d / 0.40, 0.0, 1.4);
+    vec2 par = (uPtr - 0.5) * 0.012;
+    vec2 ca = sa > uPAr.x ? vec2(1.0, uPAr.x / sa) : vec2(sa / uPAr.x, 1.0);
+    vec2 a = (suv - 0.5) * ca / 1.06 + 0.5 + par + vec2(0.0, -drop*0.34);          // the reef sinks out of view
+    float rd = texture2D(uRead, vec2(suv.x, suv.y)).r;                               // where the words are
+    vec3 pa = texture2D(uPA, a, drop*2.5 + rd*1.2).rgb;                              // softer (out of focus) under text
+    pa = pow(pa, vec3(1.08));
+    float lum = dot(pa, vec3(0.3, 0.55, 0.15));
+    pa = mix(vec3(lum) * vec3(0.75, 1.05, 1.08), pa, 0.82);
+    pa = mix(vec3(0.16, 0.36, 0.40), pa, 0.86 - rd*0.16);                             // lower contrast, more so behind text
+    pa *= vec3(0.78, 1.0, 1.04);                                                     // red is the first light the sea takes
+    pa += vec3(0.75, 1.0, 0.9) * caustic(a*vec2(9.0, 7.0), t) * smoothstep(0.15, 0.6, lum) * 0.22 * (1.0 - drop*0.6);
+    float hazeA = clamp(0.24 + drop*0.7 + rd*0.12, 0.0, 1.0);
+    float showA = wS * smoothstep(1.02, 0.94, a.y) * smoothstep(-0.02, 0.06, a.y);   // fades at the plate's own edges
+    col = mix(col, mix(pa * 1.04, col, hazeA), showA);
+    vec2 cb = sa > uPAr.y ? vec2(1.0, uPAr.y / sa) : vec2(sa / uPAr.y, 1.0);
+    vec2 b = (suv - 0.5) * cb / 1.1 + 0.5 + par*1.6 + vec2(0.0, (d - 0.35)*0.5);
+    vec3 pb = texture2D(uPB, b, 2.0 + rd*2.0).rgb * vec3(0.62, 0.92, 1.06);
+    float showB = wT * smoothstep(1.02, 0.9, b.y) * smoothstep(-0.02, 0.1, b.y) * (1.0 - smoothstep(0.42, 0.58, d));
+    col = mix(col, mix(pb, col, 0.45 + 0.4*smoothstep(0.38, 0.56, d)), showB);
+  }
+
+  // sunlit: a reef shelf with caustics; it falls away below as you sink (procedural, when there are no plates)
+  if (wS > 0.01 && uPlates < 0.5){
     float drop = d / 0.40;                               // the reef falls away through the Exploration
     float floorY = -0.30 - drop*1.05 - uv.x*0.10 + (fbm(vec2(uv.x*1.3, 2.0)) - 0.5)*0.45;
     float onFloor = smoothstep(floorY + 0.015, floorY - 0.015, uv.y);
@@ -141,7 +167,7 @@ vec3 underwater(vec2 uv, vec2 suv){
       vec3 wall = mix(cT*0.72, cT*0.28, fi/2.0);
       wall += vec3(0.12, 0.30, 0.36) * pow(fbm3(vec2(uv.x*3.0, uv.y*6.0) + fi), 3.0) * 0.10 * (1.0 - fi*0.4);
       wall += vec3(0.10, 0.25, 0.30) * smoothstep(0.03, 0.0, abs(uv.y - edge)) * (0.35 - fi*0.1);   // faint rim light on each ridge   // faint relief
-      col = mix(col, wall, m * wT);
+      col = mix(col, wall, m * wT * (1.0 - 0.65*uPlates));
     }
     // marine haze
     col += vec3(0.05, 0.14, 0.22) * fbm3(uv*1.2 + vec2(t*0.02, 0.0)) * 0.25 * wT;
@@ -257,13 +283,30 @@ export function start(canvas, state) {
   const dpr = () => Math.min(devicePixelRatio || 1, 1.5) * scale;
   renderer.setPixelRatio(dpr());
   renderer.autoClear = false;
+  renderer.info.autoReset = false;   // one frame is several render calls; count them together
 
   const bgScene = new THREE.Scene(), bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const uniforms = {
     uTime: { value: 0 }, uAbove: { value: 1 }, uDepth: { value: 0 }, uWarm: { value: 0 }, uHz: { value: -0.8 },
     uRes: { value: new THREE.Vector2(1, 1) }, uPtr: { value: new THREE.Vector2(0.5, 0.5) }, uPa: { value: 0 },
     uPing: { value: new THREE.Vector2(0.5, 0.5) }, uPingT: { value: -100 },
+    uPA: { value: null }, uPB: { value: null }, uRead: { value: null }, uPAr: { value: new THREE.Vector2(1.5, 1.5) }, uPlates: { value: 0 },
   };
+  // Plates: real underwater photographs as the far layer (?bg=procedural keeps the drawn reef, for comparison)
+  {
+    const blank = new THREE.DataTexture(new Uint8Array([20, 90, 100, 255]), 1, 1); blank.needsUpdate = true;
+    uniforms.uPA.value = uniforms.uPB.value = blank;
+    const want = (/[?&]bg=(\w+)/.exec(location.search) || [])[1] || 'plates';
+    if (want === 'plates') {
+      const portrait = innerWidth < innerHeight, sz = portrait ? 'p' : (innerWidth > 1100 ? 'l' : 'm');
+      const load = (name, slot, ax) => new THREE.TextureLoader().load(`assets/media/plates/${name}-${sz}.webp`, tx => {
+        tx.colorSpace = THREE.NoColorSpace; tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.anisotropy = 2;
+        uniforms[slot].value = tx; uniforms.uPAr.value[ax] = tx.image.width / tx.image.height;
+        if (uniforms.uPA.value !== blank && uniforms.uPB.value !== blank) { uniforms.uPlates.value = 1; state.plates = true; }
+      }, undefined, () => {});
+      load('reef', 'uPA', 'x'); load('blue', 'uPB', 'y');
+    }
+  }
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: FRAG, depthTest: false, depthWrite: false }));
@@ -302,8 +345,9 @@ export function start(canvas, state) {
   let tier = q ? q[1] : small || modest ? 'mid' : 'high';
   const marine = createMarine(renderer, pCam, state, tier);
   if (tier === 'low') marine.setTier('low');
+  uniforms.uRead.value = marine.readMask;
   const gov = { ema: 0, n: 0, pinned: !!q };
-  const ocean = window.__ocean = { tier, fps: 0, stats: marine.stats, runs: marine.runs, marine };
+  const ocean = window.__ocean = { tier, fps: 0, stats: marine.stats, runs: marine.runs, marine, info: renderer.info };
 
   // Sonar ping: any click or tap on the water itself (not on text, links or controls) while below the surface.
   let clock = 0;
@@ -338,6 +382,7 @@ export function start(canvas, state) {
     pu.uTime.value = clock; pu.uDrift.value = s.depth * 60 + drift; pu.uDepth.value = s.depth; pu.uVis.value = 1 - s.above;
     pu.uShallow.value = Math.max(0, 1 - s.depth / 0.2) * (1 - s.warm);
     if (s.above < 0.98) marine.update(dt, clock, s);
+    renderer.info.reset();
     renderer.clear(); renderer.render(bgScene, bgCam);
     if (s.above < 0.98) { marine.render(); renderer.render(pScene, pCam); }
     // governor: if frames run well over budget for a couple of seconds, shed fish and resolution
