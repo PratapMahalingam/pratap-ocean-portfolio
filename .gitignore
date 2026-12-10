@@ -7,3 +7,5 @@ review/baseline/
 .taste-skill/
 .playwright-cli/
 review/after/
+.agents/
+.claude/

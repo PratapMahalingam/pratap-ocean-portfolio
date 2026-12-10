@@ -14,35 +14,32 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="627">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#020B2D">
+<meta name="theme-color" content="#071a2a">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Doto:wght@800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="../assets/fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css">
 <script>document.documentElement.classList.add('js')</script>
 </head>
-<body data-scene="calm">
-<div id="top" class="top-anchor" tabindex="-1"></div>
+<body class="page">
 <a class="skip" href="#question">Skip to the research question</a>
-<canvas id="ocean" aria-hidden="true"></canvas>
 
-<header class="site-header">
-  <a class="brand" href="../index.html#top" aria-label="Pratap Mahalingam, home"><span class="brand-mark">PM</span></a>
-  <a class="header-resume" href="../assets/docs/Pratap_Mahalingam_Professional_CV.pdf" download="Pratap_Mahalingam_Professional_CV.pdf" aria-label="Download CV (PDF)">CV<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v8m0 0-3.5-3.5M8 11l3.5-3.5M3 13.5h10"/></svg></a>
-  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav"><span class="menu-label">Menu</span><span class="menu-icon" aria-hidden="true"><i></i><i></i></span></button>
-  <nav class="site-nav" id="site-nav" aria-label="Primary">
-    <a href="../index.html#work">Work</a>
-    <a href="../index.html#research">Research</a>
-    <a href="../index.html#about">About</a>
-    <a href="../index.html#contact">Contact</a>
-    <a class="nav-resume" href="../assets/docs/Pratap_Mahalingam_Professional_CV.pdf" download="Pratap_Mahalingam_Professional_CV.pdf">Download CV<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v8m0 0-3.5-3.5M8 11l3.5-3.5M3 13.5h10"/></svg></a>
+<header class="site-header scrolled">
+  <a class="brand" href="../index.html" aria-label="Pratap Mahalingam, home">Pratap <span>Mahalingam</span></a>
+  <nav class="nav" id="nav" aria-label="Primary">
+    <a href="../index.html#descent-zone">Journey</a>
+    <a href="../index.html#exploration">Projects</a>
+    <a href="../index.html#deep">Research</a>
+    <a href="../index.html#observatory">Evidence</a>
+    <a href="../index.html#horizon">Contact</a>
   </nav>
+  <a class="hbtn hide-sm" href="../recruiter.html">Recruiter view</a>
+  <a class="hbtn solid" href="../assets/docs/Pratap_Mahalingam_Professional_CV.pdf" download="Pratap_Mahalingam_Professional_CV.pdf">Download CV<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v8m0 0-3.5-3.5M8 11l3.5-3.5M3 13.5h10"/></svg></a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><i aria-hidden="true"></i></button>
 </header>
 
 <main class="cs">
   <section class="cs-hero wrap" aria-labelledby="cs-title">
-    <a class="cs-crumb" href="../index.html#work"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10m0 0L9 4m4 4-4 4"/></svg>All work</a>
+    <a class="crumb" href="../index.html#observatory"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10m0 0L9 4m4 4-4 4"/></svg>All projects and evidence</a>
     <p class="meta-line"><span class="num">08</span><span>Research</span><span>Case study</span></p>
     <h1 id="cs-title" class="cs-title">Motor Cortex Spike Trains</h1>
     <p class="cs-lead">Finding lick-direction signals in single neurons before the movement happens.</p>
@@ -130,12 +127,11 @@
   </div>
 
   <footer class="foot wrap">
-    <p>Figures and results come from the project's repository. The ocean is drawn in code and stays still if your device asks for reduced motion.</p>
+    <p>Figures and results come from the project's repository.</p>
     <p><a href="#top">Back to top ↑</a></p>
   </footer>
 </main>
 
-<script src="../ocean.js" defer></script>
-<script src="../site.js" defer></script>
+<script src="../assets/js/page.js" defer></script>
 </body>
 </html>
