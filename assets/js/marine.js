@@ -450,11 +450,11 @@ export function createMarine(renderer, camera, state, tier) {
   const jellies = [];
   const nJ = small ? 3 : 5;
   for (let i = 0; i < nJ; i++) {
-    const seed = { value: Math.random() * 10 };
+    const seed = { value: Math.random() * 10 }, jv1 = { value: 0 };
     const tint = { value: new THREE.Color().setHSL(rnd(0.52, 0.62), 0.55, 0.72) };
     const g = new THREE.Group();
     const bell = new THREE.Mesh(bellGeo, new THREE.ShaderMaterial({ vertexShader: JELLY_BELL_V, fragmentShader: JELLY_BELL_F,
-      uniforms: { uWater: water, uFog: fog, uVis: jellyVis, uTime: time, uSeed: seed, uTint: tint },
+      uniforms: { uWater: water, uFog: fog, uVis: jv1, uTime: time, uSeed: seed, uTint: tint },
       side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     const T = [], A = [], L = [], S = 28, K = small ? 16 : 26;
     for (let k = 0; k < K + 4; k++) {
@@ -466,11 +466,11 @@ export function createMarine(renderer, camera, state, tier) {
     tg.setAttribute('aT', new THREE.Float32BufferAttribute(T, 1)); tg.setAttribute('aA', new THREE.Float32BufferAttribute(A, 1));
     tg.setAttribute('aL', new THREE.Float32BufferAttribute(L, 1));
     const tent = new THREE.LineSegments(tg, new THREE.ShaderMaterial({ vertexShader: JELLY_TENT_V, fragmentShader: JELLY_TENT_F,
-      uniforms: { uWater: water, uFog: fog, uVis: jellyVis, uTime: time, uSeed: seed, uTint: tint, uR: { value: 0.9 } },
+      uniforms: { uWater: water, uFog: fog, uVis: jv1, uTime: time, uSeed: seed, uTint: tint, uR: { value: 0.9 } },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     tent.frustumCulled = false; bell.frustumCulled = false;
     g.add(bell, tent);
-    jellies.push({ g, side: i % 2 ? 1 : -1, fx: rnd(0.55, 0.9), y: rnd(-1, 1), z: rnd(-8, small ? -12 : -16), s: rnd(0.45, 0.8), seed: seed.value, tilt: rnd(-0.25, 0.25) });
+    jellies.push({ g, vis: jv1, fade: 1, side: i % 2 ? 1 : -1, fx: rnd(0.55, 0.9), y: rnd(-1, 1), z: rnd(-8, small ? -12 : -16), s: rnd(0.45, 0.8), seed: seed.value, tilt: rnd(-0.25, 0.25) });
     scene.add(g);
   }
 
@@ -491,7 +491,7 @@ export function createMarine(renderer, camera, state, tier) {
   const readMask = new THREE.DataTexture(maskPix, 96, 60, THREE.RedFormat); readMask.flipY = false;
   readMask.minFilter = readMask.magFilter = THREE.LinearFilter; readMask.generateMipmaps = false;
   /* reading rectangles, in normalised device coordinates */
-  const SEL = 'main h1,main h2,main h3,main p,main dt,main dd,main li,main summary,main .big,main figure,main table,main .btn';
+  const SEL = 'main h1,main h2,main h3,main p,main dt,main dd,main li,main summary,main .big,main figure,main table,main .btn,.foot p';
   let els = [], rects = new Float32Array(0), cor = { list: [], free: () => false };
   const collect = () => { els = Array.from(document.querySelectorAll(SEL)); };
   collect(); addEventListener('load', collect);
@@ -569,7 +569,7 @@ export function createMarine(renderer, camera, state, tier) {
       turtle.visible = true; turtleVis.value = 1; turtle.position.set(0, -0.1, -4.4); turtle.scale.setScalar(1);
       turtle.rotation.set(0.45, 2.6 + 0.6 * Math.sin(a), 0.05);
     } else if (inspect === 'jelly') {
-      const j = jellies[0]; j.g.visible = true; jellyVis.value = 1; j.g.position.set(0, 0.9, -5); j.g.scale.setScalar(1); j.g.rotation.set(0.15, clock * 0.1, 0);
+      const j = jellies[0]; j.g.visible = true; jellyVis.value = 1; j.vis.value = 1; j.g.position.set(0, 0.9, -5); j.g.scale.setScalar(1); j.g.rotation.set(0.15, clock * 0.1, 0);
     } else if (inspect === 'whale') {
       whale.visible = true; whaleVis.value = 1; whale.position.set(0, 0, -40); whale.rotation.set(0, 0.3 + 0.2 * Math.sin(a), 0); whaleFog.value = 0.012;
     }
@@ -661,6 +661,12 @@ export function createMarine(renderer, camera, state, tier) {
       j.g.position.set(j.side * sideX * hw + Math.sin(clock * 0.1 + j.seed) * 0.4, j.y * hh, j.z);
       j.g.rotation.set(j.tilt * 0.4, clock * 0.05, j.tilt + Math.sin(clock * 0.3 + j.seed) * 0.06);
       j.g.scale.setScalar(j.s);
+      // behind the reading a jelly dims to a ghost; it returns as it drifts clear (bell plus trailing arms, roughly)
+      const sx = j.g.position.x / hw, sy0 = j.g.position.y / hh, rx = j.s * 1.1 / hw, ry = j.s * 2.2 / hh;
+      let over = 0;
+      for (let r = 0; r < rects.length; r += 4) if (sx + rx > rects[r] && sx - rx < rects[r + 1] && sy0 + rx * aspect > rects[r + 2] && sy0 - ry < rects[r + 3]) { over = 1; break; }
+      j.fade += ((over ? 0.12 : 1) - j.fade) * Math.min(1, (s.realDt ?? dt) * 1.5);
+      j.vis.value = jellyVis.value * j.fade;
     }
     // kelp: rooted below the shallows; it sinks out of view as the reef falls away
     const kv = under * (1 - ss(0.16, 0.30, d)) * (1 - warm) * (state.plates ? 0 : 1);   // the photographed reef replaces the drawn kelp

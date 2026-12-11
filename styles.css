@@ -133,7 +133,7 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),0 10px 40px -20px rgba(5,30,40,.5)}
 .creds li{display:flex;flex-direction:column;gap:3px;padding-left:12px;border-left:1px solid rgba(11,34,48,.22)}
 .creds b{font:500 .92rem/1.25 var(--body);color:var(--ink)}
-.creds span{font-size:.8rem;line-height:1.3;color:var(--ink-2)}
+.creds span{font-size:.8rem;line-height:1.3;color:var(--ink)}
 .dive{grid-column:1/-1;justify-self:center;display:inline-flex;flex-direction:column;align-items:center;gap:8px;margin-top:14px;min-height:44px;
   color:var(--sand);text-decoration:none;font:500 .74rem/1 var(--body);letter-spacing:.18em;text-transform:uppercase}
 .dive i{width:1px;height:34px;background:linear-gradient(var(--sand),transparent);transform-origin:top}
@@ -191,7 +191,7 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
   padding-block:clamp(56px,10vh,112px);border-top:1px solid var(--line)}
 .spread h3{font-size:clamp(2.1rem,4vw,3.4rem);line-height:1;letter-spacing:-.03em}
 .tag{margin:0 0 14px;font-size:.8rem;letter-spacing:.03em;color:var(--glass)}
-.big{margin:26px 0 0;white-space:nowrap;font:300 clamp(2.8rem,5.2vw,4.9rem)/.95 var(--display);letter-spacing:-.04em;color:var(--cyan);font-variant-numeric:lining-nums tabular-nums}
+.big{margin:26px 0 0;white-space:nowrap;font:300 clamp(2.8rem,5.2vw,4.9rem)/.95 var(--display);letter-spacing:-.04em;color:#b3e9e4;font-variant-numeric:lining-nums tabular-nums}
 .big .arrow{font-size:.6em;vertical-align:.18em;color:var(--sand-2)}
 .big-cap{margin:12px 0 22px;font:400 clamp(1.1rem,1.45vw,1.3rem)/1.35 var(--display);color:var(--sand);max-width:30ch}
 .spread-copy > p:not([class]){color:var(--sand-2);max-width:54ch;margin:0 0 14px}
@@ -349,7 +349,7 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
 .contact-list dt{font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--sand)}
 .contact-list dd{margin:6px 0 0}
 @media (max-width:720px){.contact-list{grid-template-columns:1fr}}
-.foot{padding:28px 0 40px;font-size:.84rem;color:var(--sand-2);border-top:1px solid var(--line)}
+.foot{padding-top:28px;padding-bottom:40px;font-size:.84rem;color:var(--sand);border-top:1px solid var(--line)}
 .foot p{margin:4px 0;max-width:80ch}
 
 /* split-text reveal: words are wrapped by JS; visible by default */
@@ -539,3 +539,8 @@ body.on-sky .site-header:not(.scrolled) .modes [aria-pressed="true"]{background:
 @media (prefers-reduced-motion:reduce){.lite-reef{transform:none}}
 .water.at-surface .lite-reef{opacity:0}
 [data-view="calm"] .wm{clip-path:none}
+
+/* contrast: the label at the waterline and the Horizon's outline buttons get a soft dark ground of their own */
+.dive span{padding:8px 14px;border-radius:999px;background:rgba(3,13,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.horizon .btn.ghost{background:rgba(3,13,20,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.horizon .btn.ghost:hover{background:var(--sand);color:var(--abyss)}
