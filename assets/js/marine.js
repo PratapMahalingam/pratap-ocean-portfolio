@@ -192,7 +192,7 @@ void main(){
 // keeps it while it stays open, and moves to another when the page scrolls it shut.
 const GX = 24, GY = 16;
 function corridors(rects, aspect) {
-  const minH = aspect > 1 ? 3 : 2;   // a corridor must be tall enough for a school to swim in without brushing the text
+  const minH = 3;   // a corridor must be tall enough for a school to swim in without brushing the text
   const occ = new Uint8Array(GX * GY), cw = 2 / GX, ch = 2 / GY;
   for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
     const x0 = -1 + i * cw, x1 = x0 + cw, y0 = -1 + j * ch, y1 = y0 + ch;
@@ -259,7 +259,7 @@ class School {
   }
   step(dt, ctx) {
     const { pos, vel, dir, n, o } = this;
-    const ar = ctx.aspect, tight = ar < 1 ? 0.7 : 1;   // a phone's narrow view: a tighter school that stays inside it
+    const ar = ctx.aspect, tight = ar < 1 ? 0.55 : 1;   // a phone's narrow view: a tighter school that stays inside it
     const R2 = (o.neigh * tight) ** 2, S2 = (o.sep * tight) ** 2;
     // ease the goal toward the chosen open water
     const zc = this.goal[2], hh0 = -zc * TAN, hw0 = hh0 * ar;
@@ -267,7 +267,7 @@ class School {
     const edge = !this.lane;
     if (edge && !this.edgeSide) this.edgeSide = Math.random() < 0.5 ? -1 : 1;
     if (!edge) this.edgeSide = 0;
-    const L = this.lane || (this.edgeSide > 0 ? { x0: 0.78, x1: 1.28, y0: -0.6, y1: 0.45 } : { x0: -1.28, x1: -0.78, y0: -0.6, y1: 0.45 });
+    const L = this.lane || (this.edgeSide > 0 ? { x0: 0.9, x1: 1.3, y0: -0.75, y1: 0.6 } : { x0: -1.3, x1: -0.9, y0: -0.75, y1: 0.6 });   // tall and narrow: the school strings out along the edge
     this.t0 = (this.t0 || 0) + dt * 0.12;                          // wander along the corridor's length
     const lx = (L.x0 + L.x1) / 2 + (L.x1 - L.x0) * 0.28 * Math.sin(this.t0), ly = (L.y0 + L.y1) / 2 + (L.y1 - L.y0) * 0.22 * Math.sin(this.t0 * 1.7);
     const gx = lx * hw0, gy = ly * hh0, k = Math.min(1, dt * 0.3);
@@ -304,7 +304,7 @@ class School {
       if (pz > o.z0) fz -= (pz - o.z0) * 2; if (pz < o.z1) fz -= (pz - o.z1) * 2;
       const nx = px / hw, ny = py / hh;
       { // stay inside the corridor: one soft wall all round it
-        const B = this.box, m = 0.07, kx = 2.4 * hw, ky = 2.4 * hh;
+        const B = this.box, m = 0.07, kx = (edge ? 4 : 2.4) * hw, ky = 2.4 * hh;
         if (nx < B.x0 + m) fx += (B.x0 + m - nx) * kx; else if (nx > B.x1 - m) fx -= (nx - B.x1 + m) * kx;
         if (ny < B.y0 + m) fy += (B.y0 + m - ny) * ky; else if (ny > B.y1 - m) fy -= (ny - B.y1 + m) * ky;
       }
@@ -324,7 +324,13 @@ class School {
       // fade, do not shove, any fish that drifts behind the reading
       let behind = 0;
       const rs = ctx.rects;
-      for (let r = 0; r < rs.length; r += 4) if (nx > rs[r] && nx < rs[r + 1] && ny > rs[r + 2] && ny < rs[r + 3]) { behind = 1; break; }
+      for (let r = 0; r < rs.length; r += 4) if (nx > rs[r] && nx < rs[r + 1] && ny > rs[r + 2] && ny < rs[r + 3]) {
+        behind = 1;
+        // ease out over or under the block, whichever edge is nearer: a gentle drift, never a shove
+        const up = rs[r + 3] - ny, dn = ny - rs[r + 2];
+        fy += (up < dn ? 1 : -1) * Math.min(1.4, 0.5 + 6 * Math.min(up, dn)) * hh * 0.35;
+        break;
+      }
       if (behind && Math.abs(nx) < 1 && Math.abs(ny) < 1) behindN++;
       this.dim[i] += (behind * ctx.dimK - this.dim[i]) * Math.min(1, (ctx.realDt ?? dt) * 2.5);
       // limited steering force: turns are arcs, not snaps
