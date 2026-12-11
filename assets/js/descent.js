@@ -424,7 +424,8 @@ export function start(canvas, state) {
       const rf = Math.min(raw, 0.5); gov.ema += (rf - gov.ema) * Math.min(0.3, rf * 3); gov.n += rf;   // time-weighted, so slow devices react as fast as quick ones
       ocean.fps = Math.round(1 / Math.max(gov.ema, 1e-3));
       const budget = (minFrame || 16.7) / 1000;
-      if (!gov.pinned && gov.n > 2.5 && gov.ema > budget * (small ? 1.5 : 1.7)) {   // ~2.5 s below ~20 fps (phone) or ~35 fps (desktop)
+      const limit = gov.level >= 1 ? 1 / 15 : budget * (small ? 1.5 : 1.7);   // the sea is only held still below ~15 fps
+      if (!gov.pinned && gov.n > 2.5 && gov.ema > limit) {   // ~2.5 s below ~20 fps (phone) or ~35 fps (desktop)
         if (tier !== 'low') { tier = tier === 'high' ? 'mid' : 'low'; ocean.tier = tier; marine.setTier(tier); }
         else gov.level++;
         renderer.setPixelRatio(renderer.getPixelRatio() * 0.8);

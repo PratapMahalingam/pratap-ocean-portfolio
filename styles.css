@@ -550,3 +550,4 @@ body.on-sky .site-header:not(.scrolled) .modes [aria-pressed="true"]{background:
 .surface .btn.ghost:hover{background:rgba(238,244,243,.95)}
 body:not(.rv) .links a{padding:0 10px;border-radius:8px 8px 0 0;background:rgba(3,13,20,.5)}
 p,li,dd{text-wrap:pretty}
+.foot p{max-width:58ch}
