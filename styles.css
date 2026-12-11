@@ -273,7 +273,7 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
 .chart figcaption{margin-top:12px;font-size:.84rem;color:var(--sand-2);display:grid;gap:6px}
 .chart figcaption em{color:var(--sand)}
 @media (max-width:600px){.chart.wide text{font-size:21px}.chart.wide .lab{font-size:24px}.chart.wide .val{font-size:24px}.chart.wide .sub{font-size:20px}}
-.src{margin:0;font-size:.74rem;letter-spacing:.02em;color:var(--sand-2)}
+.src{margin:0;font-size:.8rem;letter-spacing:.02em;color:var(--sand-2)}
 .src a{color:inherit}
 
 /* ---------- THE DEEP: asymmetric research grid ---------- */
@@ -292,7 +292,7 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
 .study.s-null{padding:28px;border:1px dashed var(--line-strong);border-radius:12px}
 .plate{margin:0}
 .plate img{border-radius:8px;background:#fff;box-shadow:0 20px 60px -30px rgba(0,0,0,.9)}
-.plate figcaption{margin-top:8px;font-size:.78rem;color:var(--sand-2)}
+.plate figcaption{margin-top:8px;font-size:.82rem;color:var(--sand-2)}
 .also{margin-top:clamp(48px,8vh,88px);color:var(--sand-2)}
 .also a{color:var(--sand)}
 @media (max-width:900px){.labgrid{grid-template-columns:1fr}.study,.study.s-wide{grid-column:1/-1}.study.s-wide{grid-template-columns:1fr}.study.s-offset{margin-top:0}}
@@ -549,3 +549,4 @@ body.on-sky .site-header:not(.scrolled) .modes [aria-pressed="true"]{background:
 .surface .btn.ghost{background:rgba(238,244,243,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .surface .btn.ghost:hover{background:rgba(238,244,243,.95)}
 body:not(.rv) .links a{padding:0 10px;border-radius:8px 8px 0 0;background:rgba(3,13,20,.5)}
+p,li,dd{text-wrap:pretty}
