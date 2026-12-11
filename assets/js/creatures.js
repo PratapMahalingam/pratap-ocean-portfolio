@@ -339,7 +339,7 @@ const FISH_VERTEX = /* glsl */`
   }`;
 const FISH_END = /* glsl */`
   gl_FragColor.rgb += vec3(0.45, 1.0, 0.92) * vLit * 0.6;
-  gl_FragColor.a *= 1.0 - vDim * 0.85;   // behind the reading a fish is barely a shadow`;
+  gl_FragColor.a *= 1.0 - vDim * 0.94;   // behind the reading a fish all but disappears`;
 const FISH_FRAGPRE = `varying float vDim, vLit;`;
 
 export function fishMaterial(skin, o = {}) {

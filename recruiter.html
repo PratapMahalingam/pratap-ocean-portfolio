@@ -28,8 +28,17 @@
     <a href="#education">Education</a>
     <a href="#skills">Skills</a>
     <a href="#projects">Projects</a>
+    <div class="modes sm-only" role="group" aria-label="Viewing mode">
+    <a href="index.html?mode=ocean" data-mode="ocean">Ocean</a>
+    <a href="index.html?mode=calm" data-mode="calm">Calm</a>
+    <a href="recruiter.html" data-mode="recruiter" aria-current="page">Recruiter</a>
+  </div>
   </nav>
-  <a class="hbtn hide-sm" href="index.html">Full portfolio</a>
+  <div class="modes hide-sm" role="group" aria-label="Viewing mode">
+    <a href="index.html?mode=ocean" data-mode="ocean">Ocean</a>
+    <a href="index.html?mode=calm" data-mode="calm">Calm</a>
+    <a href="recruiter.html" data-mode="recruiter" aria-current="page">Recruiter</a>
+  </div>
   <a class="hbtn solid" href="assets/docs/Pratap_Mahalingam_Professional_CV.pdf" download="Pratap_Mahalingam_Professional_CV.pdf">Download CV<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v8m0 0-3.5-3.5M8 11l3.5-3.5M3 13.5h10"/></svg></a>
   <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><i aria-hidden="true"></i></button>
 </header>
@@ -120,6 +129,8 @@
   </footer>
 </main>
 <script>
+/* remember the chosen view; Ocean and Calm links carry it to the portfolio */
+document.querySelectorAll('.modes a').forEach(function(a){a.addEventListener('click',function(){try{localStorage.setItem('pm-view',a.dataset.mode)}catch(e){}});});
 (function(){var b=document.querySelector('.menu-btn'),h=document.querySelector('.site-header');if(!b)return;
 b.addEventListener('click',function(){var o=h.classList.toggle('menu-open');b.setAttribute('aria-expanded',String(o));});
 document.querySelectorAll('#nav a').forEach(function(a){a.addEventListener('click',function(){h.classList.remove('menu-open');b.setAttribute('aria-expanded','false');});});})();

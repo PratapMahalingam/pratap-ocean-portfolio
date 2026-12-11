@@ -9,7 +9,7 @@
   --sky:#dfe8e6; --ink:#0b2230; --ink-2:#2c4654;
   --glass:#9cc6bd; --teal:#1e6b72; --cyan:#8fd6d0;
   --navy:#071a2a; --abyss:#030b13;
-  --sand:#efe6d6; --sand-2:#c3c8c2;
+  --sand:#efe6d6; --sand-2:#d9ddd7;
   --line:rgba(239,230,214,.16); --line-strong:rgba(239,230,214,.32);
   --panel:rgba(4,18,28,.62);
   --display:"Newsreader",Georgia,"Times New Roman",serif;
@@ -60,7 +60,7 @@ body.on-sky .site-header:not(.scrolled){color:var(--ink)}
 .brand{font:500 1.15rem/1 var(--display);letter-spacing:.01em;text-decoration:none;min-height:44px;display:inline-flex;align-items:center;margin-right:auto}
 .brand span{font-style:italic}
 .nav{display:flex;align-items:center;gap:2px}
-.nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 11px;font-size:.92rem;text-decoration:none;opacity:.82;transition:opacity .2s}
+.nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 11px;font-size:.92rem;text-decoration:none;opacity:.9;transition:opacity .2s}
 .nav a:hover,.nav a[aria-current="true"]{opacity:1}
 .nav a[aria-current="true"]{text-decoration:underline;text-decoration-color:var(--cyan)}
 .hbtn{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 15px;border-radius:999px;font:500 .9rem/1 var(--body);
@@ -199,7 +199,8 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
 .use b{display:block;color:var(--sand);font-weight:500}
 .spread-media{display:grid;gap:22px;position:sticky;top:96px}
 .demo{position:relative;margin:0;border-radius:12px;overflow:hidden;background:#0e1117;box-shadow:0 30px 80px -30px rgba(0,0,0,.8),0 0 0 1px var(--line)}
-.demo video{display:block;width:100%;height:auto;aspect-ratio:1080/600}
+.demo video,.demo-frame{display:block;width:100%;height:auto;aspect-ratio:1080/600}
+.demo video[hidden]{display:none}
 .demo figcaption{padding:10px 14px;font-size:.8rem;color:var(--sand-2);background:rgba(3,11,19,.85)}
 .demo-toggle{position:absolute;right:12px;top:12px;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line-strong);background:rgba(3,11,19,.7);
   color:var(--sand);font:500 .8rem/1 var(--body);cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
@@ -272,7 +273,7 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
 .chart figcaption{margin-top:12px;font-size:.84rem;color:var(--sand-2);display:grid;gap:6px}
 .chart figcaption em{color:var(--sand)}
 @media (max-width:600px){.chart.wide text{font-size:21px}.chart.wide .lab{font-size:24px}.chart.wide .val{font-size:24px}.chart.wide .sub{font-size:20px}}
-.src{margin:0;font-size:.74rem;letter-spacing:.02em;color:rgba(195,200,194,.9)}
+.src{margin:0;font-size:.74rem;letter-spacing:.02em;color:var(--sand-2)}
 .src a{color:inherit}
 
 /* ---------- THE DEEP: asymmetric research grid ---------- */
@@ -353,7 +354,9 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
 
 /* split-text reveal: words are wrapped by JS; visible by default */
 .w{display:inline-block;will-change:transform}
-.wm{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .08em .1em;margin:0 -.08em -.1em}
+/* the mask only cuts the bottom edge (where words rise from); tall capitals, accents and italic overhangs stay whole */
+.wm{display:inline-block;vertical-align:top;padding-bottom:.24em;margin-bottom:-.24em;clip-path:inset(-1em -1em 0 -1em)}
+.wm.is-in{clip-path:none}
 
 
 /* ---------- case-study pages ---------- */
@@ -445,6 +448,32 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
 @media (max-width:640px){.rv .entry{grid-template-columns:1fr}}
 @media print{.site-header,.top-actions,.skip{display:none}.rv main{padding-top:0}.rv{background:#fff}}
 
+
+/* ---------- viewing modes: Ocean, Calm, Recruiter ---------- */
+.modes{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line-strong);border-radius:999px;background:rgba(3,13,20,.28)}
+.modes button,.modes a{display:inline-flex;align-items:center;min-height:34px;padding:0 13px;border:0;border-radius:999px;background:none;color:inherit;
+  font:500 .86rem/1 var(--body);text-decoration:none;cursor:pointer;opacity:.86;transition:background .2s var(--ease),color .2s var(--ease),opacity .2s}
+.modes button:hover,.modes a:hover{opacity:1;background:rgba(239,233,220,.1)}
+.modes [aria-pressed="true"],.modes [aria-current="page"]{background:var(--sand);color:var(--abyss);opacity:1}
+.modes button:not(.js *){display:none}
+body.on-sky .site-header:not(.scrolled) .modes{border-color:rgba(7,26,42,.35);background:rgba(255,255,255,.18)}
+body.on-sky .site-header:not(.scrolled) .modes [aria-pressed="true"]{background:var(--ink);color:var(--sky)}
+.nav .modes.sm-only{display:none}
+@media (max-width:640px){.modes.hide-sm{display:none}}
+@media (min-width:641px) and (max-width:980px){.site-header .modes.hide-sm{display:inline-flex}}
+@media (max-width:980px){
+  .menu-open .nav .modes.sm-only{display:flex;align-self:stretch;margin:4px 0 14px;padding:4px}
+  .menu-open .nav .modes.sm-only button,.menu-open .nav .modes.sm-only a{flex:1;justify-content:center;min-height:46px;font:500 1rem/1 var(--body);border-bottom:0}
+}
+@media (min-width:641px){.nav .modes.sm-only{display:none!important}}
+.rv .modes{border-color:rgba(19,35,45,.25);background:rgba(255,255,255,.5)}
+.rv .modes a{color:#13232d}
+.rv .modes [aria-current="page"]{background:#13232d;color:#eef2f1}
+/* Calm: the SVG schools of the no-WebGL ocean rest at the edges */
+[data-view="calm"] .lite-school{animation:none!important}
+[data-view="calm"] .lite-school.a{left:auto;right:-6vw;top:18%}
+[data-view="calm"] .lite-school.b{left:-4vw;top:70%;transform:scaleX(-1)}
+
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 
 /* ---------- case structure, disclosures, positioning (final pass) ---------- */
@@ -509,3 +538,4 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
 @media (min-width:1400px) and (orientation:landscape){.lite-reef{background-image:url(assets/media/plates/reef-l.webp)}}
 @media (prefers-reduced-motion:reduce){.lite-reef{transform:none}}
 .water.at-surface .lite-reef{opacity:0}
+[data-view="calm"] .wm{clip-path:none}

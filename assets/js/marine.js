@@ -190,8 +190,9 @@ void main(){
 // From the free cells the largest empty rectangles are found: these are the corridors. A school is held inside one
 // corridor (a single containment, never pushed fish by fish out of each block of text, which stacked them into columns),
 // keeps it while it stays open, and moves to another when the page scrolls it shut.
-const GX = 16, GY = 12;
+const GX = 24, GY = 16;
 function corridors(rects, aspect) {
+  const minH = aspect > 1 ? 3 : 2;   // a corridor must be tall enough for a school to swim in without brushing the text
   const occ = new Uint8Array(GX * GY), cw = 2 / GX, ch = 2 / GY;
   for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
     const x0 = -1 + i * cw, x1 = x0 + cw, y0 = -1 + j * ch, y1 = y0 + ch;
@@ -204,10 +205,10 @@ function corridors(rects, aspect) {
     S[(j + 1) * (GX + 1) + i + 1] = occ[j * GX + i] + S[j * (GX + 1) + i + 1] + S[(j + 1) * (GX + 1) + i] - S[j * (GX + 1) + i];
   const taken = (i0, j0, i1, j1) => S[j1 * (GX + 1) + i1] - S[j0 * (GX + 1) + i1] - S[j1 * (GX + 1) + i0] + S[j0 * (GX + 1) + i0];
   const out = [];
-  for (let j0 = 0; j0 < GY; j0++) for (let j1 = j0 + 2; j1 <= GY; j1++) for (let i0 = 0; i0 < GX; i0++) for (let i1 = i0 + 2; i1 <= GX; i1++) {
+  for (let j0 = 0; j0 < GY; j0++) for (let j1 = j0 + minH; j1 <= GY; j1++) for (let i0 = 0; i0 < GX; i0++) for (let i1 = i0 + 3; i1 <= GX; i1++) {
     if (taken(i0, j0, i1, j1)) break;                              // widening further only adds taken cells
     const w = (i1 - i0) * cw * aspect, h = (j1 - j0) * ch;          // in screen proportions
-    out.push({ x0: -1 + i0 * cw, x1: -1 + i1 * cw, y0: -1 + j0 * ch, y1: -1 + j1 * ch, area: w * Math.min(h, w * 0.9) });
+    out.push({ x0: -1 + i0 * cw, x1: -1 + i1 * cw, y0: -1 + j0 * ch, y1: -1 + j1 * ch, area: Math.min(w, h * 2.2) * Math.min(h, w * 0.9) });   // roomy, not merely long
   }
   out.sort((a, b) => b.area - a.area);
   return { list: out.slice(0, 12), free: (r) => { const i0 = Math.round((r.x0 + 1) / cw), i1 = Math.round((r.x1 + 1) / cw), j0 = Math.round((r.y0 + 1) / ch), j1 = Math.round((r.y1 + 1) / ch); return !taken(i0, j0, i1, j1); } };
@@ -233,14 +234,14 @@ class School {
     mesh.geometry.setAttribute('aState', this.state);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
-    this.goal = [0, 0, (o.z0 + o.z1) / 2]; this.lane = null; this.box = null; this.hold = 0; this.dash = 0;
+    this.goal = [0, 0, (o.z0 + o.z1) / 2]; this.lane = null; this.box = null; this.hold = 0; this.behindNow = 0;
   }
   setCount(n) { this.n = Math.min(this.max, n); this.mesh.count = this.n; }
   // hold a corridor while it stays open and roomy; on a zone change or when it closes, take another, preferably far off
   pickLane(dt, cor, cross, avoid) {
     this.hold -= dt;
     const best = cor.list[0];
-    if (!best) { this.lane = null; return; }
+    if (!best) { this.lane = null; return; }   // no open water: the school keeps to the edge of the view (see step)
     const ok = this.lane && cor.free(this.lane) && this.lane.area >= best.area * 0.45;
     if (ok && !cross && this.hold > 0) return;
     let pick = best, far = -1;
@@ -248,11 +249,13 @@ class School {
     for (const r of cor.list) {
       if (r.area < best.area * 0.6) break;
       if (avoid && r.x0 < avoid.x1 && r.x1 > avoid.x0 && r.y0 < avoid.y1 && r.y1 > avoid.y0) continue;   // another school is there
-      const d = (cross || !ok) && this.lane ? Math.hypot((r.x0 + r.x1) / 2 - cx, (r.y0 + r.y1) / 2 - cy) : r.area;
-      if (d > far) { far = d; pick = r; }
+      // the nearest roomy water wins: a short, unhurried move rather than a sprint across the page
+      const d = this.lane ? Math.hypot((r.x0 + r.x1) / 2 - cx, (r.y0 + r.y1) / 2 - cy) : 0;
+      const score = r.area / (1 + d * 1.6);
+      if (score > far) { far = score; pick = r; }
     }
-    if (this.lane && pick !== this.lane) this.dash = Math.max(this.dash, 0.7);   // move briskly to new open water
-    this.lane = pick; this.hold = rnd(10, 18); this.t0 = rnd(0, 6.28);
+    if (pick !== this.lane) this.t0 = this.lane ? this.t0 : rnd(0, 6.28);
+    this.lane = pick; this.hold = rnd(14, 24);
   }
   step(dt, ctx) {
     const { pos, vel, dir, n, o } = this;
@@ -260,12 +263,20 @@ class School {
     const R2 = (o.neigh * tight) ** 2, S2 = (o.sep * tight) ** 2;
     // ease the goal toward the chosen open water
     const zc = this.goal[2], hh0 = -zc * TAN, hw0 = hh0 * ar;
-    const L = this.lane || { x0: 0.6, x1: 1.0, y0: -0.6, y1: 0.4 };   // no corridor at all: the right-hand margin, faded
+    // no corridor at all (a phone's reading column fills the width): the school keeps to one edge, half out of view
+    const edge = !this.lane;
+    if (edge && !this.edgeSide) this.edgeSide = Math.random() < 0.5 ? -1 : 1;
+    if (!edge) this.edgeSide = 0;
+    const L = this.lane || (this.edgeSide > 0 ? { x0: 0.78, x1: 1.28, y0: -0.6, y1: 0.45 } : { x0: -1.28, x1: -0.78, y0: -0.6, y1: 0.45 });
     this.t0 = (this.t0 || 0) + dt * 0.12;                          // wander along the corridor's length
     const lx = (L.x0 + L.x1) / 2 + (L.x1 - L.x0) * 0.28 * Math.sin(this.t0), ly = (L.y0 + L.y1) / 2 + (L.y1 - L.y0) * 0.22 * Math.sin(this.t0 * 1.7);
-    const gx = lx * hw0, gy = ly * hh0, k = Math.min(1, dt * (0.4 + this.dash));
+    const gx = lx * hw0, gy = ly * hh0, k = Math.min(1, dt * 0.3);
     this.goal[0] += (gx - this.goal[0]) * k; this.goal[1] += (gy - this.goal[1]) * k;
-    this.box = L;
+    // the containing walls glide to a new corridor over a few seconds, so nothing is ever shoved
+    if (!this.box) this.box = { ...L };
+    const kb = Math.min(1, dt * 0.35), B0 = this.box;
+    B0.x0 += (L.x0 - B0.x0) * kb; B0.x1 += (L.x1 - B0.x1) * kb; B0.y0 += (L.y0 - B0.y0) * kb; B0.y1 += (L.y1 - B0.y1) * kb;
+    let behindN = 0;
     for (let i = 0; i < n; i++) {
       const ix = i * 3, px = pos[ix], py = pos[ix + 1], pz = pos[ix + 2];
       let cx = 0, cy = 0, cz = 0, ax = 0, ay = 0, az = 0, sx = 0, sy = 0, sz = 0, c = 0;
@@ -284,15 +295,16 @@ class School {
         fy = cy / c * o.coh * 0.6 + (ay / c - vel[ix + 1]) * o.ali + sy * o.sepW;
         fz = cz / c * o.coh + (az / c - vel[ix + 2]) * o.ali + sz * o.sepW;
       }
-      const sk = o.seek * (1 + this.dash * 1.5);
+      const sk = o.seek;
       fx += (this.goal[0] - px) * sk; fy += (this.goal[1] - py) * sk * 0.8; fz += (this.goal[2] - pz) * sk * 0.6;
       const D = -pz, hh = D * TAN, hw = hh * ar;
-      if (px > hw * 1.05) fx -= (px - hw * 1.05) * 2; if (px < -hw * 1.05) fx -= (px + hw * 1.05) * 2;
+      const xLim = edge ? 1.35 : 1.05;
+      if (px > hw * xLim) fx -= (px - hw * xLim) * 2; if (px < -hw * xLim) fx -= (px + hw * xLim) * 2;
       if (py > hh * 0.8) fy -= (py - hh * 0.8) * 2; if (py < -hh * 0.9) fy -= (py + hh * 0.9) * 2;
       if (pz > o.z0) fz -= (pz - o.z0) * 2; if (pz < o.z1) fz -= (pz - o.z1) * 2;
       const nx = px / hw, ny = py / hh;
       { // stay inside the corridor: one soft wall all round it
-        const B = this.box, m = 0.04, kx = 3.2 * hw, ky = 3.2 * hh;
+        const B = this.box, m = 0.07, kx = 2.4 * hw, ky = 2.4 * hh;
         if (nx < B.x0 + m) fx += (B.x0 + m - nx) * kx; else if (nx > B.x1 - m) fx -= (nx - B.x1 + m) * kx;
         if (ny < B.y0 + m) fy += (B.y0 + m - ny) * ky; else if (ny > B.y1 - m) fy -= (ny - B.y1 + m) * ky;
       }
@@ -313,13 +325,14 @@ class School {
       let behind = 0;
       const rs = ctx.rects;
       for (let r = 0; r < rs.length; r += 4) if (nx > rs[r] && nx < rs[r + 1] && ny > rs[r + 2] && ny < rs[r + 3]) { behind = 1; break; }
-      this.dim[i] += (behind * ctx.dimK - this.dim[i]) * Math.min(1, dt * 2.5);
+      if (behind && Math.abs(nx) < 1 && Math.abs(ny) < 1) behindN++;
+      this.dim[i] += (behind * ctx.dimK - this.dim[i]) * Math.min(1, (ctx.realDt ?? dt) * 2.5);
       // limited steering force: turns are arcs, not snaps
-      const fm = Math.hypot(fx, fy, fz), maxF = o.maxF * (1 + this.dash * 2) + (lit > 0 ? 6 : 0);
+      const fm = Math.hypot(fx, fy, fz), maxF = o.maxF + (lit > 0 ? 6 : 0);
       if (fm > maxF) { fx *= maxF / fm; fy *= maxF / fm; fz *= maxF / fm; }
       let vx = vel[ix] + fx * dt, vy = vel[ix + 1] + fy * dt, vz = vel[ix + 2] + fz * dt;
       const sp = Math.hypot(vx, vy, vz) + 1e-5;
-      const want = o.speed * this.cf[i] * (1 + this.dash * 0.9), ns = sp + (want - sp) * Math.min(1, dt * 1.2);
+      const want = o.speed * this.cf[i], ns = sp + (want - sp) * Math.min(1, dt * 1.2);
       const sc = Math.min(want * 1.8, Math.max(want * 0.5, ns)) / sp;
       vx *= sc; vy *= sc; vz *= sc;
       const vyMax = Math.hypot(vx, vz) * 0.35; vy = Math.max(-vyMax, Math.min(vyMax, vy));   // shallow climbs and dives
@@ -335,7 +348,7 @@ class School {
       this.phase[i] += dt * (4.5 + s2 * 4.5);
       const st = this.state.array; st[i * 4] = this.phase[i]; st[i * 4 + 1] = this.dim[i]; st[i * 4 + 2] = lit; st[i * 4 + 3] = this.bend[i];
     }
-    this.dash = Math.max(0, this.dash - dt * 0.22);
+    this.behindNow = behindN;
     this.state.needsUpdate = true;
     this.write();
   }
@@ -412,7 +425,7 @@ export function createMarine(renderer, camera, state, tier) {
       const m = fishMaterial(skin, { vis: silverVis, key: 'barra', metalness: 0.35, env: 1.0, wave: 3.6, head: 0.83 });
       silver = new School(new THREE.InstancedMesh(geometry, m, nSil), nSil, { z0: -13, z1: -21, size: 0.36, speed: 1.3,
         neigh: 1.8, sep: 0.8, coh: 0.8, ali: 1.5, sepW: 0.6, seek: 0.28, maxF: 2.0 });
-      scene.add(silver.mesh);
+      scene.add(silver.mesh); applyCounts();
     }).catch(() => {});
   }
 
@@ -520,10 +533,17 @@ export function createMarine(renderer, camera, state, tier) {
   const ping = { x: 0, y: 0, t: -100 };
   const api = { scene, blue, lantern, readMask, stats: {}, runs: { manta: mantaRun, turtle: turtleRun, whale: whaleRun }, inspect };
   api.ping = (x, y, clock) => { ping.x = x * 2 - 1; ping.y = y * 2 - 1; ping.t = clock; };
-  api.setTier = t => {
-    if (t === 'low') { blue.setCount(16); lantern.setCount(14); if (silver) silver.setCount(0); kelp.count = Math.min(nK, 6); }
-    else if (t === 'mid') { blue.setCount(Math.min(blue.max, 28)); lantern.setCount(Math.min(lantern.max, 26)); if (silver) silver.setCount(12); }
-  };
+  // how many fish: the quality tier sets the ceiling, Calm mode halves the schools and leaves the silver school out
+  let curTier = tier, calm = false;
+  function applyCounts() {
+    const base = curTier === 'low' ? [16, 14, 0] : curTier === 'mid' ? [28, 26, 12] : [nTang, nLan, nSil];
+    const c = calm ? 0.5 : 1;
+    blue.setCount(Math.min(blue.max, Math.round(base[0] * c))); lantern.setCount(Math.min(lantern.max, Math.round(base[1] * c)));
+    if (silver) silver.setCount(calm ? 0 : Math.min(silver.max, base[2]));
+    kelp.count = curTier === 'low' ? Math.min(nK, 6) : nK;
+  }
+  api.setTier = t => { curTier = t; applyCounts(); };
+  api.setCalm = v => { calm = !!v; applyCounts(); };
 
   const inspectView = (dt, clock, aspect) => {
     // one creature, large and centred, turning slowly so its form and its motion can be judged
@@ -567,21 +587,21 @@ export function createMarine(renderer, camera, state, tier) {
     const sy = scrollY, dyPx = sy - lastScroll; lastScroll = sy;
     const scrollShift = Math.max(-0.6, Math.min(0.6, dyPx / innerHeight * 0.55));
     rectTimer -= dt; if (rectTimer <= 0 || Math.abs(dyPx) > 40) { measureRects(); rectTimer = 0.25; }
-    const ctx = { aspect, rects, dimK: aspect > 1 ? 1 : 0.9, pa: s.pa || 0, cx: (s.px - 0.5) * 2, cy: (s.py - 0.5) * 2,
-      pingAge: clock - ping.t, pingX: ping.x, pingY: ping.y, scrollShift };
+    const ctx = { aspect, rects, dimK: aspect > 1 ? 1 : 0.85, pa: calm ? 0 : s.pa || 0, cx: (s.px - 0.5) * 2, cy: (s.py - 0.5) * 2,
+      pingAge: clock - ping.t, pingX: ping.x, pingY: ping.y, scrollShift, realDt: s.realDt };
     const zi = d < 0.22 ? 0 : d < 0.49 ? 1 : d < 0.95 ? 2 : 3;
     const crossed = zoneIx !== -1 && zi !== zoneIx; zoneIx = zi;
 
     // blue tangs: the sunlit water, and back again for the Horizon
     const bv = under * Math.max(ss(0.02, 0.06, d) * (1 - ss(0.40, 0.48, d)), warm);
     tangVis.value = bv; blue.mesh.visible = bv > 0.01;
-    if (blue.mesh.visible) { if (crossed) blue.dash = 1; blue.pickLane(dt, cor, crossed); blue.step(dt, ctx); }
+    if (blue.mesh.visible) { blue.pickLane(dt, cor, crossed); blue.step(dt, ctx); }
     // lanternfish: the Deep
     const lv = under * ss(0.46, 0.56, d) * (1 - ss(0.90, 0.96, d)) * (1 - warm);
     lanternVis.value = lv; lantern.mesh.visible = lv > 0.01;
     if (lantern.mesh.visible) {
       lanMat.emissiveIntensity = 1.4 + Math.max(0, 1 - (clock - ping.t) / 3) * 2;
-      if (crossed) lantern.dash = 1; lantern.pickLane(dt, cor, crossed); lantern.step(dt, ctx);
+      lantern.pickLane(dt, cor, crossed); lantern.step(dt, ctx);
     }
     // silver school in the Exploration
     const sv = under * ss(0.18, 0.26, d) * (1 - ss(0.50, 0.58, d)) * (1 - warm);
@@ -624,8 +644,8 @@ export function createMarine(renderer, camera, state, tier) {
     // jellyfish in the Deep, kept toward the sides, rising a little with each pulse
     const jv = under * ss(0.44, 0.54, d) * (1 - ss(0.92, 0.975, d)) * (1 - warm);
     jellyVis.value = jv * (aspect > 1 ? 1 : 0.55);   // on a phone the jellies share the column with the text: keep them faint
-    for (const j of jellies) {
-      j.g.visible = jv > 0.01;
+    for (const [ji, j] of jellies.entries()) {
+      j.g.visible = jv > 0.01 && (!calm || ji < 2);   // Calm: two jellies, not five
       if (!j.g.visible) continue;
       const hh = -j.z * TAN, hw = hh * aspect;
       const pulse = Math.pow(0.5 + 0.5 * Math.sin(clock * 1.25 + j.seed * 6), 2);
@@ -656,7 +676,8 @@ export function createMarine(renderer, camera, state, tier) {
       const avgDim = sc => sc.mesh.visible ? +(sc.dim.slice(0, sc.n).reduce((a, v) => a + v, 0) / sc.n).toFixed(2) : 0;
       Object.assign(api.stats, { tangOnScreen: b.on, tangPx: b.px, lanternOnScreen: l.on, lanternPx: l.px,
         silver: !!(silver && silver.mesh.visible), manta: manta.visible, turtle: turtle.visible, whale: whale.visible,
-        jellies: jellies[0].g.visible ? nJ : 0, kelp: kelp.visible, tangBehindText: avgDim(blue), lanternBehindText: avgDim(lantern) });
+        jellies: jellies[0].g.visible ? nJ : 0, kelp: kelp.visible, tangBehindText: avgDim(blue), lanternBehindText: avgDim(lantern),
+        tangBehindFrac: b.on ? +(blue.behindNow / b.on).toFixed(2) : 0, lanternBehindFrac: l.on ? +(lantern.behindNow / l.on).toFixed(2) : 0 });
     }
   };
 

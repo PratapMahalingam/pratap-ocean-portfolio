@@ -21,7 +21,13 @@
 <link rel="preload" href="assets/fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
-<script>document.documentElement.classList.add('js')</script>
+<script>(function(d){d.classList.add('js');var v=null,q=/[?&]mode=(ocean|calm|recruiter)\b/.exec(location.search);
+try{v=localStorage.getItem('pm-view')}catch(e){}
+if(q){v=q[1];try{localStorage.setItem('pm-view',v)}catch(e){}}
+/* a visitor who chose the recruiter view is taken there when they arrive from elsewhere */
+if(v==='recruiter'&&(q||!(document.referrer&&document.referrer.indexOf(location.origin)===0))){location.replace('recruiter.html');return}
+if(v!=='ocean'&&v!=='calm')v=matchMedia('(prefers-reduced-motion: reduce)').matches?'calm':'ocean';
+d.dataset.view=v})(document.documentElement)</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Pratap Mahalingam","url":"https://pratap-ocean-portfolio.vercel.app/","email":"mailto:pratapmvc@gmail.com","sameAs":["https://www.linkedin.com/in/pratap-mahalingam-1b5180281/","https://github.com/PratapMahalingam"],"alumniOf":[{"@type":"CollegeOrUniversity","name":"Middlesex University Dubai"},{"@type":"CollegeOrUniversity","name":"SRM Institute of Science and Technology"}]}</script>
 </head>
 <body class="on-sky">
@@ -38,9 +44,17 @@
     <a href="#deep">Research</a>
     <a href="#observatory">Evidence</a>
     <a href="#horizon">Contact</a>
-    <a class="sm-only" href="recruiter.html">Recruiter view</a>
+    <div class="modes sm-only" role="group" aria-label="Viewing mode">
+    <button type="button" data-mode="ocean" aria-pressed="true">Ocean</button>
+    <button type="button" data-mode="calm" aria-pressed="false">Calm</button>
+    <a href="recruiter.html" data-mode="recruiter">Recruiter</a>
+  </div>
   </nav>
-  <a class="hbtn hide-sm" href="recruiter.html">Recruiter view</a>
+  <div class="modes hide-sm" role="group" aria-label="Viewing mode">
+    <button type="button" data-mode="ocean" aria-pressed="true">Ocean</button>
+    <button type="button" data-mode="calm" aria-pressed="false">Calm</button>
+    <a href="recruiter.html" data-mode="recruiter">Recruiter</a>
+  </div>
   <a class="hbtn solid" href="assets/docs/Pratap_Mahalingam_Professional_CV.pdf" download="Pratap_Mahalingam_Professional_CV.pdf">Download CV<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v8m0 0-3.5-3.5M8 11l3.5-3.5M3 13.5h10"/></svg></a>
   <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><i aria-hidden="true"></i></button>
 </header>
@@ -57,7 +71,7 @@
 <!-- THE SURFACE -->
 <section id="surface" class="surface" data-zone="The Surface" data-m="0" aria-labelledby="hero-name">
   <div class="surface-inner wrap">
-    <p class="fix"><span class="tnum">0 m</span> · surface · Dubai, UAE</p>
+    <p class="fix"><span class="tnum">0 m</span> · surface · Preferred location: Dubai, UAE · Open to relocation</p>
     <h1 id="hero-name"><span class="ln" data-split>Pratap</span> <span class="ln it" data-split>Mahalingam</span></h1>
     <div class="surface-side">
       <p class="pitch">MBA in AI and Business Analytics (Merit) with a finance degree. I turn financial, operational and healthcare data into decisions: models, dashboards and analyses that say what the evidence does and does not show.</p>

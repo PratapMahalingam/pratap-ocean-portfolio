@@ -5,6 +5,26 @@ const body = document.body;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = { above: 1, depth: 0, warm: 0, speed: 0 };
 
+// Viewing modes. Ocean: the full living sea. Calm: the same water and reef, the sea slowed to half speed with fewer
+// fish, no reveals, no cursor light or sonar; with the system's reduced-motion setting Calm holds the sea still.
+// Recruiter: the plain page. The choice is kept in this browser only; with reduced motion the default is Calm.
+state.view = root.dataset.view || (reduced ? 'calm' : 'ocean');
+state.still = reduced;
+const reveals = [];
+function setView(v, save = true) {
+  state.view = v; root.dataset.view = v;
+  if (save) try { localStorage.setItem('pm-view', v); } catch {}
+  document.querySelectorAll('.modes button[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === v)));
+  if (v === 'calm') {
+    reveals.forEach(t => { if (t.scrollTrigger) t.scrollTrigger.kill(); t.progress(1); });   // anything still waiting to surface is simply there
+    document.querySelectorAll('.demo video').forEach(x => { if (!x.dataset.userPlay) x.pause(); });
+    body.classList.remove('ping-on');
+  }
+}
+document.querySelectorAll('.modes button[data-mode]').forEach(b => b.addEventListener('click', () => setView(b.dataset.mode)));
+document.querySelectorAll('.modes a[data-mode="recruiter"]').forEach(a => a.addEventListener('click', () => { try { localStorage.setItem('pm-view', 'recruiter'); } catch {} }));
+setView(state.view, false);
+
 // Depth anchors: metres at the top of each zone (a guide to the page, not data).
 const anchors = [
   ['surface', 0], ['descent-zone', 0], ['exploration', 200], ['deep', 1000],
@@ -49,7 +69,7 @@ function update() {
   root.style.setProperty('--depth', state.depth.toFixed(3));
   // offer the sonar ping once the water is dark enough to show it, until the visitor has tried it
   // shown once for a few seconds, so it never sits over the reading for long
-  if (!state.hintAt && state.webgl && !state.pinged && state.depth > 0.5 && state.depth < 0.97) {
+  if (!state.hintAt && state.webgl && state.view === 'ocean' && !state.pinged && state.depth > 0.5 && state.depth < 0.97) {
     state.hintAt = now;
     body.classList.add('ping-on');
     setTimeout(() => body.classList.remove('ping-on'), 5000);
@@ -105,22 +125,37 @@ if (filters) {
 
 // Pointer: the deep water answers a moving cursor with a little light (fine pointers only).
 state.px = 0.5; state.py = 0.5; state.pa = 0;
-if (matchMedia('(pointer: fine)').matches && !reduced) {
+if (matchMedia('(pointer: fine)').matches) {   // the scene ignores it outside Ocean mode
   addEventListener('pointermove', e => { state.px = e.clientX / innerWidth; state.py = 1 - e.clientY / innerHeight; state.pa = 1; }, { passive: true });
 }
 
 // Demo video: plays only while on screen, never with reduced motion; a button gives control either way.
+// Its frames are painted into a plain 2D canvas: a playing <video> layer left a band of page background above it, where the
+// water should show through (seen in Chromium's compositor output; the canvas keeps a single layer, so it cannot happen).
 document.querySelectorAll('.demo').forEach(fig => {
   const v = fig.querySelector('video'), b = fig.querySelector('.demo-toggle');
   if (!v || !b) return;
+  if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    if (g) {
+      c.width = v.width; c.height = v.height; c.className = 'demo-frame';
+      c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Recording of the fraud monitor scoring payments');
+      c.setAttribute('aria-describedby', v.getAttribute('aria-describedby') || '');
+      const poster = new Image(); poster.onload = () => { if (v.paused && v.readyState < 2) g.drawImage(poster, 0, 0, c.width, c.height); }; poster.src = v.poster;
+      const draw = () => { if (v.readyState >= 2) g.drawImage(v, 0, 0, c.width, c.height); v.requestVideoFrameCallback(draw); };
+      v.requestVideoFrameCallback(draw);
+      v.after(c); v.hidden = true; v.setAttribute('aria-hidden', 'true');
+    }
+  }
   let userPaused = false;
   const sync = () => { const on = !v.paused; b.textContent = on ? 'Pause demo' : 'Play demo'; b.setAttribute('aria-pressed', String(on)); };
   v.addEventListener('play', sync); v.addEventListener('pause', sync);
-  b.addEventListener('click', () => { if (v.paused) { userPaused = false; v.play(); } else { userPaused = true; v.pause(); } });
-  if (!reduced && 'IntersectionObserver' in window) {
+  b.addEventListener('click', () => { if (v.paused) { userPaused = false; v.dataset.userPlay = '1'; v.play(); } else { userPaused = true; delete v.dataset.userPlay; v.pause(); } });
+  if ('IntersectionObserver' in window) {
     new IntersectionObserver(([en]) => {
-      if (en.isIntersecting && !userPaused) v.play().catch(() => {}); else if (!en.isIntersecting) v.pause();
-    }, { threshold: 0.35 }).observe(v);
+      const auto = state.view === 'ocean' && !reduced;   // only Ocean mode starts it by itself
+      if (en.isIntersecting && !userPaused && (auto || v.dataset.userPlay)) v.play().catch(() => {}); else if (!en.isIntersecting) v.pause();
+    }, { threshold: 0.35 }).observe(fig);
   }
 });
 
@@ -148,48 +183,53 @@ function split(el) {
 
 // Choreography: one grammar for the whole page. Headings surface from below, the log line fills
 // with depth, charts draw their own data in. Everything is already in its final state in the HTML.
+// once a heading has surfaced, drop its mask so nothing can ever be cut
+function unmask() { this.targets().forEach(w => w.parentElement.classList.add('is-in')); }
+
 function choreograph() {
   const { gsap, ScrollTrigger } = window;
-  if (!gsap || !ScrollTrigger || reduced) return;
+  if (!gsap || !ScrollTrigger || reduced || state.view === 'calm') return;
   gsap.registerPlugin(ScrollTrigger);
   const ease = 'expo.out';
+  // every reveal is kept, so switching to Calm can finish them at once
+  const from = (...a) => { const t = gsap.from(...a); reveals.push(t); return t; };
 
   // hero name on load (split by line so the italic keeps its indent)
   document.querySelectorAll('#hero-name [data-split]').forEach(split);
-  gsap.from('#hero-name .w', { yPercent: 108, duration: 1.4, ease, stagger: 0.09, delay: 0.15 });
-  gsap.from(['.surface .fix', '.surface-side', '.creds', '.dive'], { autoAlpha: 0, y: 16, duration: 1, ease, stagger: 0.08, delay: 0.55 });
+  from('#hero-name .w', { yPercent: 108, duration: 1.4, ease, stagger: 0.09, delay: 0.15, onComplete: unmask });
+  from(['.surface .fix', '.surface-side', '.creds', '.dive'], { autoAlpha: 0, y: 16, duration: 1, ease, stagger: 0.08, delay: 0.55 });
   // the name drifts up a little slower than the page as you leave the surface
   gsap.to('#hero-name', { yPercent: -18, ease: 'none', scrollTrigger: { trigger: '.surface', start: 'top top', end: 'bottom top', scrub: true } });
 
   document.querySelectorAll('.zhead h2[data-split], .horizon h2[data-split]').forEach(h => {
     split(h);
-    gsap.from(h.querySelectorAll('.w'), { yPercent: 108, duration: 1.2, ease, stagger: 0.07,
+    from(h.querySelectorAll('.w'), { yPercent: 108, duration: 1.2, ease, stagger: 0.07, onComplete: unmask,
       scrollTrigger: { trigger: h, start: 'top 86%', once: true } });
     const sub = h.nextElementSibling;
-    if (sub) gsap.from(sub, { autoAlpha: 0, y: 18, duration: 1, ease, delay: 0.2, scrollTrigger: { trigger: h, start: 'top 86%', once: true } });
+    if (sub) from(sub, { autoAlpha: 0, y: 18, duration: 1, ease, delay: 0.2, scrollTrigger: { trigger: h, start: 'top 86%', once: true } });
   });
 
   // dive log: the line fills as you read down it; each stop arrives once
   const fill = document.querySelector('[data-log-fill]');
   if (fill) gsap.fromTo(fill, { scaleY: 0 }, { scaleY: 1, ease: 'none', scrollTrigger: { trigger: '.log', start: 'top 70%', end: 'bottom 70%', scrub: 0.6 } });
-  gsap.utils.toArray('.stop').forEach(st => gsap.from(st, { autoAlpha: 0, y: 26, duration: 0.9, ease, scrollTrigger: { trigger: st, start: 'top 88%', once: true } }));
+  gsap.utils.toArray('.stop').forEach(st => from(st, { autoAlpha: 0, y: 26, duration: 0.9, ease, scrollTrigger: { trigger: st, start: 'top 88%', once: true } }));
 
   // spreads and studies settle in
   gsap.utils.toArray('.spread-copy, .spread-media, .mini, .study, .pl').forEach(el =>
-    gsap.from(el, { autoAlpha: 0, y: 34, duration: 1.1, ease, scrollTrigger: { trigger: el, start: 'top 90%', once: true } }));
-  gsap.from('.giant', { xPercent: -6, autoAlpha: 0, duration: 1.6, ease, scrollTrigger: { trigger: '.cyber', start: 'top 80%', once: true } });
+    from(el, { autoAlpha: 0, y: 34, duration: 1.1, ease, scrollTrigger: { trigger: el, start: 'top 90%', once: true } }));
+  from('.giant', { xPercent: -6, autoAlpha: 0, duration: 1.6, ease, scrollTrigger: { trigger: '.cyber', start: 'top 80%', once: true } });
 
   // charts draw their own data
   gsap.utils.toArray('.chart').forEach(ch => {
     const st = { trigger: ch, start: 'top 85%', once: true };
     const grow = ch.querySelectorAll('[data-grow]'), rise = ch.querySelectorAll('[data-rise]'), dots = ch.querySelectorAll('circle.dot:not(.big)'), pop = ch.querySelectorAll('[data-pop]');
-    if (grow.length) gsap.from(grow, { scaleX: 0, transformOrigin: '0% 50%', duration: 1.3, ease, stagger: 0.12, scrollTrigger: st });
-    if (rise.length) gsap.from(rise, { scaleY: 0, transformOrigin: '50% 100%', duration: 1.2, ease, stagger: 0.1, scrollTrigger: st });
-    if (dots.length) gsap.from(dots, { autoAlpha: 0, duration: 0.5, ease: 'power1.out', stagger: { amount: 0.9, from: 'random' }, scrollTrigger: st });
-    if (pop.length) gsap.from(pop, { scale: 0, transformOrigin: '50% 50%', duration: 0.9, ease: 'back.out(2)', delay: 0.3, scrollTrigger: st });
+    if (grow.length) from(grow, { scaleX: 0, transformOrigin: '0% 50%', duration: 1.3, ease, stagger: 0.12, scrollTrigger: st });
+    if (rise.length) from(rise, { scaleY: 0, transformOrigin: '50% 100%', duration: 1.2, ease, stagger: 0.1, scrollTrigger: st });
+    if (dots.length) from(dots, { autoAlpha: 0, duration: 0.5, ease: 'power1.out', stagger: { amount: 0.9, from: 'random' }, scrollTrigger: st });
+    if (pop.length) from(pop, { scale: 0, transformOrigin: '50% 50%', duration: 0.9, ease: 'back.out(2)', delay: 0.3, scrollTrigger: st });
   });
   const rng = document.querySelector('[data-grow-x]');
-  if (rng) gsap.from(rng, { scaleX: 0, duration: 1.4, ease, scrollTrigger: { trigger: rng, start: 'top 90%', once: true } });
+  if (rng) from(rng, { scaleX: 0, duration: 1.4, ease, scrollTrigger: { trigger: rng, start: 'top 90%', once: true } });
 
   addEventListener('load', () => ScrollTrigger.refresh());
 }
@@ -197,7 +237,7 @@ if (window.gsap) choreograph(); else addEventListener('load', choreograph);
 
 // The descent scene: loaded after first paint, only where it can run well.
 function canRunWebGL() {
-  if (reduced) return false;
+  // reduced motion no longer rules the scene out: it starts in Calm, held still
   const c = navigator.connection;
   if (c && (c.saveData || /2g/.test(c.effectiveType || ''))) return false;
   if (navigator.deviceMemory && navigator.deviceMemory < 2) return false;

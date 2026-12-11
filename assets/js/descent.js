@@ -1,6 +1,6 @@
 // The descent: one full-screen water shader with five environments blended by depth, plus a particle
 // field. Driven by state.{above, depth, warm, speed, px, py, pa} from main.js.
-// Loaded lazily only when WebGL is available, a GPU is present and the visitor has not asked for reduced motion.
+// Loaded lazily only when WebGL is available and a GPU is present. Under reduced motion it opens in Calm, held still.
 //
 // Environments (depth d is sqrt(metres / 4200)):
 //   surface    sky, sun and a wind-driven sea seen from above
@@ -353,15 +353,18 @@ export function start(canvas, state) {
   const modest = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
   let tier = q ? q[1] : small || modest ? 'mid' : 'high';
   const marine = createMarine(renderer, pCam, state, tier);
-  if (tier === 'low') marine.setTier('low');
+  marine.setTier(tier);
+  let calm = state.view === 'calm'; marine.setCalm(calm);
   uniforms.uRead.value = marine.readMask;
-  const gov = { ema: 0, n: 0, pinned: !!q };
-  const ocean = window.__ocean = { tier, fps: 0, stats: marine.stats, runs: marine.runs, marine, info: renderer.info };
+  // governor levels below the tiers: 'lean' drops the drifting particles and more resolution, 'still' stops the animation
+  // and draws only when the visitor scrolls. Each step needs a sustained slow spell; nothing steps back up mid-visit.
+  const gov = { ema: 0, n: 0, pinned: !!q, level: 0, steps: [] };
+  const ocean = window.__ocean = { tier, fps: 0, stats: marine.stats, runs: marine.runs, marine, info: renderer.info, gov };
 
   // Sonar ping: any click or tap on the water itself (not on text, links or controls) while below the surface.
   let clock = 0;
   addEventListener('click', e => {
-    if (state.above > 0.5) return;
+    if (state.above > 0.5 || state.view === 'calm') return;
     if (e.target.closest('a,button,input,select,textarea,summary,details,figure,table,svg,video,iframe,.chart,.creds')) return;
     uniforms.uPing.value.set(e.clientX / innerWidth, 1 - e.clientY / innerHeight);
     uniforms.uPingT.value = clock;
@@ -371,37 +374,62 @@ export function start(canvas, state) {
   state.ping = (x = 0.5, y = 0.45) => { uniforms.uPing.value.set(x, y); uniforms.uPingT.value = clock; marine.ping(x, y, clock); };
 
   const s = { above: state.above, depth: state.depth, warm: state.warm, pa: 0, px: 0.5, py: 0.5 };
-  let t0 = performance.now(), last = 0, raf = 0, drift = 0;
+  let last = 0, raf = 0, drift = 0, ts = state.view === 'calm' ? (state.still ? 0 : 0.5) : 1, drawn = null;
   const minFrame = small ? 1000 / 30 : 0;
   // QA close-ups: ?inspect=<creature>&d=<depth> holds the water at one depth with the surface out of view
   const inspectD = marine.inspect ? parseFloat((/[?&]d=([\d.]+)/.exec(location.search) || [])[1] || '0.3') : -1;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (now - last < minFrame) return;
-    const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
-    const k = 1 - Math.pow(0.0015, dt);
+    const dt0 = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    // Ocean runs at full speed; Calm slows the whole sea to half; Calm with reduced motion (or the governor's last
+    // step) holds it still and redraws only when the view changes
+    if (calm !== (state.view === 'calm')) { calm = state.view === 'calm'; marine.setCalm(calm); }
+    const still = (calm && state.still) || gov.level >= 2;
+    const tsWant = still ? 0 : calm ? 0.5 : 1;
+    ts += (tsWant - ts) * Math.min(1, dt0 * 2); if (Math.abs(ts - tsWant) < 0.01) ts = tsWant;
+    const dt = dt0 * ts;
+    const k = 1 - Math.pow(0.0015, still ? 0.2 : dt0);
     if (inspectD >= 0) { state.depth = inspectD; state.above = 0; state.warm = 0; }
     s.above += (state.above - s.above) * k; s.depth += (state.depth - s.depth) * k; s.warm += (state.warm - s.warm) * k;
     s.px += ((state.px ?? 0.5) - s.px) * k * 0.6; s.py += ((state.py ?? 0.5) - s.py) * k * 0.6;
-    s.pa += ((state.pa || 0) - s.pa) * k * 0.3; if (state.pa) state.pa *= 0.985;   // the light fades when the cursor rests
+    s.pa += ((calm ? 0 : state.pa || 0) - s.pa) * k * 0.3; if (state.pa) state.pa *= 0.985;   // the light fades when the cursor rests
     drift += (state.speed || 0) * dt * 6;
-    clock = (now - t0) / 1000;
+    clock += dt;
+    if (still) {   // nothing moves: draw only when depth, size or the reading layout changes
+      const key = `${s.above.toFixed(3)}|${s.depth.toFixed(4)}|${s.warm.toFixed(3)}|${scrollY}|${innerWidth}x${innerHeight}|${state.plates ? 1 : 0}`;
+      if (key === drawn) return;
+      drawn = key;
+    } else drawn = null;
     uniforms.uTime.value = clock; uniforms.uAbove.value = s.above; uniforms.uDepth.value = s.depth; uniforms.uWarm.value = s.warm;
     uniforms.uPtr.value.set(s.px, s.py); uniforms.uPa.value = s.pa;
-    pu.uTime.value = clock; pu.uDrift.value = s.depth * 60 + drift; pu.uDepth.value = s.depth; pu.uVis.value = 1 - s.above;
+    pu.uTime.value = clock; pu.uDrift.value = s.depth * 60 + drift; pu.uDepth.value = s.depth;
+    pu.uVis.value = (1 - s.above) * (calm ? 0.45 : 1) * (gov.level >= 1 ? 0 : 1);   // Calm: fewer motes in the water
     pu.uShallow.value = Math.max(0, 1 - s.depth / 0.2) * (1 - s.warm);
-    if (s.above < 0.98) marine.update(dt, clock, s);
+    s.realDt = still ? 0.5 : dt0;   // fading behind the text still happens when the sea is held still
+    if (s.above < 0.98) {
+      if (still && !gov.settled) {   // before the first still frame, let the schools find open water
+        for (let i = 0; i < 180; i++) { clock += 1 / 30; s.realDt = 1 / 30; marine.update(1 / 30, clock, s); }
+        gov.settled = true; s.realDt = 0.5;
+      }
+      marine.update(dt, clock, s);
+    }
     renderer.info.reset();
     renderer.clear(); renderer.render(bgScene, bgCam);
-    if (s.above < 0.98) { marine.render(); renderer.render(pScene, pCam); }
+    if (s.above < 0.98) { marine.render(); if (pu.uVis.value > 0.01) renderer.render(pScene, pCam); }
     // governor: if frames run well over budget for a couple of seconds, shed fish and resolution
-    if (dt > 0 && clock > 3) {
-      gov.ema += (dt - gov.ema) * 0.05; gov.n++;
+    // governor: frames that run well over budget for a sustained spell (about two seconds) shed detail, one step at a time:
+    // high -> mid -> low fish counts, then 'lean' (no particles, lower resolution), then 'still' (the scene stops moving)
+    if (!still && dt0 > 0 && performance.now() > gov.t0 + 3000) {
+      gov.ema += (dt0 - gov.ema) * 0.05; gov.n++;
       ocean.fps = Math.round(1 / Math.max(gov.ema, 1e-3));
       const budget = (minFrame || 16.7) / 1000;
-      if (!gov.pinned && gov.n > 120 && gov.ema > budget * 1.7 && tier !== 'low') {
-        tier = tier === 'high' ? 'mid' : 'low'; ocean.tier = tier; marine.setTier(tier); gov.n = 0;
+      if (!gov.pinned && gov.n > 120 && gov.ema > budget * 1.7) {
+        if (tier !== 'low') { tier = tier === 'high' ? 'mid' : 'low'; ocean.tier = tier; marine.setTier(tier); }
+        else gov.level++;
         renderer.setPixelRatio(renderer.getPixelRatio() * 0.8);
+        gov.steps.push({ at: Math.round(performance.now()), fps: ocean.fps, to: gov.level ? ['', 'lean', 'still'][Math.min(2, gov.level)] : tier });
+        gov.n = 0; gov.ema = budget;
       }
     }
   }
@@ -409,6 +437,7 @@ export function start(canvas, state) {
     if (document.hidden) cancelAnimationFrame(raf); else { last = 0; raf = requestAnimationFrame(frame); }
   });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); canvas.classList.remove('ready'); });
+  gov.t0 = performance.now();
   raf = requestAnimationFrame(frame);
   requestAnimationFrame(() => canvas.classList.add('ready'));
 }
