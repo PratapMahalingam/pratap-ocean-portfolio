@@ -381,7 +381,7 @@ export function start(canvas, state) {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     if (now - last < minFrame) return;
-    const dt0 = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    const raw = (now - (last || now)) / 1000, dt0 = Math.min(0.05, raw); last = now;   // raw (uncapped) feeds the governor
     // Ocean runs at full speed; Calm slows the whole sea to half; Calm with reduced motion (or the governor's last
     // step) holds it still and redraws only when the view changes
     if (calm !== (state.view === 'calm')) { calm = state.view === 'calm'; marine.setCalm(calm); }
@@ -421,10 +421,10 @@ export function start(canvas, state) {
     // governor: frames that run well over budget for a sustained spell (about two seconds) shed detail, one step at a time:
     // high -> mid -> low fish counts, then 'lean' (no particles, lower resolution), then 'still' (the scene stops moving)
     if (!still && dt0 > 0 && performance.now() > gov.t0 + 3000) {
-      gov.ema += (dt0 - gov.ema) * 0.05; gov.n++;
+      const rf = Math.min(raw, 0.5); gov.ema += (rf - gov.ema) * Math.min(0.3, rf * 3); gov.n += rf;   // time-weighted, so slow devices react as fast as quick ones
       ocean.fps = Math.round(1 / Math.max(gov.ema, 1e-3));
       const budget = (minFrame || 16.7) / 1000;
-      if (!gov.pinned && gov.n > 120 && gov.ema > budget * 1.7) {
+      if (!gov.pinned && gov.n > 2.5 && gov.ema > budget * (small ? 1.5 : 1.7)) {   // ~2.5 s below ~20 fps (phone) or ~35 fps (desktop)
         if (tier !== 'low') { tier = tier === 'high' ? 'mid' : 'low'; ocean.tier = tier; marine.setTier(tier); }
         else gov.level++;
         renderer.setPixelRatio(renderer.getPixelRatio() * 0.8);
