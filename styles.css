@@ -176,7 +176,7 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
 .stop .org{margin:6px 0 0;color:var(--sand-2);font-size:.95rem}
 .stop p.d{margin:10px 0 0;font-size:.98rem}
 .kind{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;padding:4px 9px;border-radius:999px;border:1px solid var(--line-strong);color:var(--sand-2);white-space:nowrap}
-.kind.deg{border-color:var(--glass);color:var(--glass)}
+.kind.deg{border-color:var(--glass);color:#c9e6df}
 .kind.job{border-color:var(--cyan);color:var(--cyan)}
 @media (max-width:760px){
   .log-line{left:4px}
@@ -190,7 +190,7 @@ h2 em,h1 em,.sub em{font-style:italic;color:var(--glass)}
 .spread{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,88px);align-items:start;
   padding-block:clamp(56px,10vh,112px);border-top:1px solid var(--line)}
 .spread h3{font-size:clamp(2.1rem,4vw,3.4rem);line-height:1;letter-spacing:-.03em}
-.tag{margin:0 0 14px;font-size:.8rem;letter-spacing:.03em;color:var(--glass)}
+.tag{margin:0 0 14px;font-size:.8rem;letter-spacing:.03em;color:#c9e6df}
 .big{margin:26px 0 0;white-space:nowrap;font:300 clamp(2.8rem,5.2vw,4.9rem)/.95 var(--display);letter-spacing:-.04em;color:#b3e9e4;font-variant-numeric:lining-nums tabular-nums}
 .big .arrow{font-size:.6em;vertical-align:.18em;color:var(--sand-2)}
 .big-cap{margin:12px 0 22px;font:400 clamp(1.1rem,1.45vw,1.3rem)/1.35 var(--display);color:var(--sand);max-width:30ch}
@@ -542,5 +542,10 @@ body.on-sky .site-header:not(.scrolled) .modes [aria-pressed="true"]{background:
 
 /* contrast: the label at the waterline and the Horizon's outline buttons get a soft dark ground of their own */
 .dive span{padding:8px 14px;border-radius:999px;background:rgba(3,13,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.horizon .btn.ghost{background:rgba(3,13,20,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.horizon .btn.ghost{background:rgba(3,13,20,.84);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .horizon .btn.ghost:hover{background:var(--sand);color:var(--abyss)}
+
+/* contrast: hero ghost buttons sit on a light glass, case-study links on a faint dark ground */
+.surface .btn.ghost{background:rgba(238,244,243,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.surface .btn.ghost:hover{background:rgba(238,244,243,.95)}
+body:not(.rv) .links a{padding:0 10px;border-radius:8px 8px 0 0;background:rgba(3,13,20,.5)}
